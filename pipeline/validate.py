@@ -5,6 +5,7 @@ Usage: python -m pipeline.validate [--no-git]
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -26,7 +27,13 @@ SRC_KEYS = {
     "pvp": {"t", "rank"}, "rep": {"t", "f", "lv"},
 }
 SECTIONS = ("npcs", "objects", "quests", "zones", "instances", "factions", "skills", "sets", "items")
-ITEM_KEYS = {"n", "de", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "e", "src"}
+ITEM_KEYS = {"n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "e", "src"}
+
+
+CLASSES = ("DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR")
+HANDS = {"2h", "dual", "shield", "off"}
+# weights: the stats plus weapon damage per second (main hand, off hand, ranged) and armor
+WEIGHT_KEYS = (ST_KEYS - {"mana"}) | {"dps", "odps", "rdps", "ar", "mana"}
 
 
 class Report:
@@ -106,6 +113,35 @@ def _check_refs(d, rep):
         for i in r["items"]:
             if str(i) not in d["items"]:
                 rep.err("set %s: item %s missing" % (k, i))
+
+
+def _check_classes(d, rep):
+    classes = d.get("classes")
+    if not isinstance(classes, dict) or sorted(classes) != sorted(CLASSES):
+        rep.err("classes must hold exactly the nine classes")
+        return
+    for name, c in classes.items():
+        if set(c) - {"mask", "armor", "weapons", "dual", "builds"} or not {"mask", "armor", "weapons", "builds"} <= set(c):
+            rep.err("class %s: wrong keys" % name)
+            continue
+        ids = [b.get("id") for b in c["builds"]]
+        if len(set(ids)) != len(ids) or sum(1 for b in c["builds"] if b.get("def")) != 1:
+            rep.err("class %s: builds need unique ids and one default" % name)
+        for b in c["builds"]:
+            where = "class %s, build %s" % (name, b.get("id"))
+            if set(b) - {"id", "n", "de", "tree", "guide", "hands", "pref", "lv", "max", "def"}:
+                rep.err(where + ": unknown keys")
+            if not re.fullmatch(r"[a-z0-9_-]{1,32}", b.get("id") or "") or b.get("tree") not in (1, 2, 3):
+                rep.err(where + ": bad id or tree")
+            if "guide" in b and not re.fullmatch(r"[a-z-]+/[a-z-]+", b["guide"]):
+                rep.err(where + ": bad guide")
+            if not b.get("hands") or set(b["hands"]) - HANDS:
+                rep.err(where + ": bad hands")
+            for part in ("lv", "max"):
+                w = b.get(part)
+                if not isinstance(w, dict) or not w or set(w) - WEIGHT_KEYS or any(
+                        isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= 100 for v in w.values()):
+                    rep.err("%s: bad weights in %s" % (where, part))
 
 
 def _check_items(d, rep):
@@ -214,6 +250,7 @@ def validate(use_git=True):
         ids = [int(k) for k in sec]
         if ids != sorted(set(ids)):
             rep.err("section %s is not sorted by id" % name)
+    _check_classes(d, rep)
     _check_items(d, rep)
     _check_refs(d, rep)
     m = _check_manifest(raw, rep)

@@ -189,7 +189,8 @@ class VM:
 
 
 class Gatherer:
-    def __init__(self, tables, questie, vm):
+    def __init__(self, tables, questie, vm, npc_places=None):
+        self.npc_places = npc_places or {}
         self.t = tables
         self.q = questie
         self.vm = vm
@@ -272,6 +273,17 @@ class Gatherer:
             del out["x"], out["y"]
         return out
 
+    def _known_place(self, place):
+        """A hand maintained place (overrides/npcs.json) of something the sources have no spawn for."""
+        if place.get("i") in self.maps:
+            self.used_instances.add(place["i"])
+            return {"i": place["i"]}
+        if place.get("z") in self.areas:
+            self.used_zones.add(place["z"])
+            m = self.ui_map(place["z"])
+            return dict(place, m=m) if m else dict(place)
+        return {}
+
     # ---- entities ----------------------------------------------------------
     def npc(self, nid):
         if nid in self._npc:
@@ -301,6 +313,8 @@ class Gatherer:
         if friendly in ("A", "H"):
             rec["f"] = friendly
         loc = self._locate(rec, g(q, 7), _i(g(q, 9, 0)), self.vm.creature_maps.get(nid))
+        if "z" not in loc and "i" not in loc:
+            loc = self._known_place(self.npc_places.get(str(nid), {}))
         for k in ("z", "m", "x", "y", "i"):
             if k in loc:
                 rec[k] = loc[k]
@@ -376,13 +390,18 @@ def _rows(tables, name, locale="enUS"):
     return fetch.read_csv(tables.build, name, locale)
 
 
+def _placed(rec):
+    """Chests without any known place are left-overs of the game data."""
+    return rec is not None and ("z" in rec or "i" in rec)
+
+
 def _bossy(rank):
     return rank in (2, 3, 4)
 
 
-def gather(tables, items, questie, vm, vm_items=None, overrides=None):
+def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places=None):
     """Return (src per item id, npcs, objects, quests, zones, instances, factions, skills)."""
-    g = Gatherer(tables, questie, vm)
+    g = Gatherer(tables, questie, vm, npc_places)
     vm_items = vm_items or {}
     overrides = overrides or {}
     wanted = set(items)
@@ -466,7 +485,7 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None):
                 odrops[iid][oid] = None
     for iid, per in odrops.items():
         # keep objects that really give the item (>= 0.05 %) or that Questie lists without a chance
-        entries = [(oid, p) for oid, p in per.items() if g.obj(oid) is not None and (p is None or p >= MIN_OBJECT_CHANCE)]
+        entries = [(oid, p) for oid, p in per.items() if _placed(g.obj(oid)) and (p is None or p >= MIN_OBJECT_CHANCE)]
         entries.sort(key=lambda e: (-(e[1] if e[1] is not None else -1), e[0]))
         for oid, p in entries[:MAX_DROPS]:
             s = {"t": "obj", "id": oid}
@@ -517,7 +536,7 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None):
         groups = collections.defaultdict(list)
         for nid in nids:
             rec = g.npc(nid)
-            if rec is None:
+            if rec is None or "[UNUSED]" in rec["n"] or rec["n"] == "Bow Guy":
                 continue
             located = 1 if ("x" in rec or "i" in rec) else 0
             groups[rec.get("f", "")].append((-located, nid))

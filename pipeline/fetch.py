@@ -48,6 +48,8 @@ WAGO_TABLES = {
     "ItemArmorQuality": ["enUS"],
     "ItemArmorShield": ["enUS"],
     "ArmorLocation": ["enUS"],
+    "ItemModifiedAppearance": ["enUS"],
+    "ItemAppearance": ["enUS"],
     "ItemXItemEffect": ["enUS"],
     "ItemEffect": ["enUS"],
     "SpellEffect": ["enUS"],

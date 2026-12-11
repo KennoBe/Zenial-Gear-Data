@@ -27,7 +27,7 @@ SLOT_INDEX = {
 # Placeholder/test items. Matched against the English name; kept conservative.
 _BAD_NAME = re.compile(
     r"\btest(?:ing)?\b|qatest|\bdeprecated\b|\bunused\b|\(old\)|(?-i:^OLD[A-Za-z])|\bdep\b\s*$|\bph\b"
-    r"|^\d\d (?:green|blue|rare|epic) |^martin (?:thunder|fury)"
+    r"|^dnt|^template item|^\d\d (?:green|blue|rare|epic) |^martin (?:thunder|fury)"
     r"|\[(?:ph|tmp|dnt)\]|\bdnd\b|^zzz|^monster\s*-|\bplaceholder\b|do not use|\bnpc equip",
     re.I,
 )
@@ -37,7 +37,7 @@ _BAD_NAME = re.compile(
 # ItemSparse StatModifier_bonusStat id -> st key (value used as is)
 STAT_KEY = {
     0: "mana", 1: "hp", 3: "agi", 4: "str", 5: "int", 6: "spi", 7: "sta",
-    12: "def", 13: "dodge", 14: "parry", 15: "block", 38: "ap", 39: "rap",
+    12: "def", 38: "ap", 39: "rap",
     41: "heal", 43: "mp5", 45: "sp", 46: "hp5", 48: "bv", 50: "barmor",
     51: "r_fire", 52: "r_frost", 54: "r_shadow", 55: "r_nature", 56: "r_arcane",
     84: "sp_holy", 85: "sp_fire", 86: "sp_nature", 87: "sp_frost", 88: "sp_shadow", 89: "sp_arcane",
@@ -45,8 +45,8 @@ STAT_KEY = {
 }
 SCHOOL_KEYS = ["sp_holy", "sp_fire", "sp_nature", "sp_frost", "sp_shadow", "sp_arcane"]
 RESIST_KEYS = ["r_fire", "r_frost", "r_nature", "r_shadow", "r_arcane"]
-# rating -> percent at level 60 (verified: the data holds 14 crit rating and 10 hit rating per 1 %)
-RATING_PER_PERCENT = {31: ("hit", 10.0), 32: ("crit", 14.0)}
+# rating -> percent at level 60 (compared with Classic items whose percentage is known); hit and crit count for spells, too
+RATING_PER_PERCENT = {31: ("hit", 10.0), 32: ("crit", 14.0), 13: ("dodge", 12.0), 14: ("parry", 15.0), 15: ("block", 5.0)}
 # weapon skill stat ids -> SkillLine id
 WEAPON_SKILL_STAT = {90: 172, 91: 160, 92: 55, 96: 173, 98: 473}
 WEAPON_SKILL_LINES = {43, 44, 45, 46, 54, 55, 136, 160, 162, 172, 173, 176, 226, 228, 229, 473}
@@ -79,6 +79,11 @@ AURA_STAT = 29
 AURA_RESIST = 22
 AURA_SKILL = 30
 AURA_HEALTH = 34
+AURA_PARRY = 47
+AURA_DODGE = 49
+AURA_BLOCK = 51
+AURA_BLOCK_VALUE = 158
+SKILL_DEFENSE = 95
 AURA_REGEN = 84
 AURA_POWER_REGEN = 85
 AURA_CRIT = 52
@@ -145,6 +150,10 @@ class Tables:
             rows.sort(key=lambda r: _i(r["EffectIndex"]))
         self.spell_en = {_i(r["ID"]): r["Description_lang"] for r in rd("Spell")}
         self.spell_de = {_i(r["ID"]): r["Description_lang"] for r in rd("Spell", "deDE")}
+        looks = {_i(r["ID"]): _i(r["DefaultIconFileDataID"]) for r in rd("ItemAppearance")}
+        self.look_icon = {}
+        for r in rd("ItemModifiedAppearance"):
+            self.look_icon.setdefault(_i(r["ItemID"]), looks.get(_i(r["ItemAppearanceID"]), 0))
         self.aura_options = {}
         for r in rd("SpellAuraOptions"):
             if _i(r["DifficultyID"]) == 0:
@@ -493,6 +502,10 @@ def _effect_stats(tables, spell_id):
             _add(st, "scrit", iv)
         elif aura == AURA_HEALTH:
             _add(st, "hp", iv)
+        elif aura in (AURA_PARRY, AURA_DODGE, AURA_BLOCK, AURA_BLOCK_VALUE):
+            _add(st, {AURA_PARRY: "parry", AURA_DODGE: "dodge", AURA_BLOCK: "block", AURA_BLOCK_VALUE: "bv"}[aura], iv)
+        elif aura == AURA_SKILL and misc == SKILL_DEFENSE:
+            _add(st, "def", iv)
         elif aura == AURA_STAT:
             if misc in MAIN_STAT_KEY:
                 _add(st, MAIN_STAT_KEY[misc], iv)
@@ -515,6 +528,10 @@ def _effect_stats(tables, spell_id):
             skill[str(misc)] = skill.get(str(misc), 0) + int(iv)
         else:
             return None
+    # one bonus for weapons and spells alike is stored like the Forever rating that covers both
+    for both, spell_only in (("hit", "shit"), ("crit", "scrit")):
+        if both in st and st.get(spell_only) == st[both]:
+            del st[spell_only]
     return st, skill
 
 
@@ -606,6 +623,12 @@ def compute_item(tables, iid):
     if fx:
         out["fx"] = [{k: f[k] for k in ("t", "de", "en") if k in f} for f in fx]
     return out, ok
+
+
+def icon_of(tables, iid):
+    """File id of the item icon, or None."""
+    icon = _i((tables.item.get(iid) or {}).get("IconFileDataID"))
+    return icon or tables.look_icon.get(iid) or None
 
 
 def build_items(tables):

@@ -28,6 +28,7 @@ Downloaded files are treated as untrusted data: they are cached in `.cache/`, ne
 
 ```
 {"schema":1,"game":"1.60.1.71346",
+"classes":{"WARRIOR":{...}},
 "npcs":{"<id>":{...}}, "objects":{...}, "quests":{...}, "zones":{...}, "instances":{...},
 "factions":{...}, "skills":{...}, "sets":{...}, "items":{"<id>":{...}}}
 ```
@@ -39,6 +40,7 @@ Only referenced npcs, objects, quests, zones, instances, factions, skills and se
 | key | meaning |
 |---|---|
 | `n`, `de` | name (English, German) |
+| `ic` | file id of the icon in the game files |
 | `q` | quality 1-5 |
 | `il`, `rl` | item level, required level |
 | `s` | inventory type (1 head, 2 neck, 3 shoulder, 5 chest, 6 waist, 7 legs, 8 feet, 9 wrist, 10 hands, 11 finger, 12 trinket, 13 one-hand, 14 shield, 15 ranged, 16 back, 17 two-hand, 20 robe, 21 main hand, 22 off hand, 23 held in off-hand, 25 thrown, 26 ranged right, 28 relic) |
@@ -60,10 +62,10 @@ Stats (`st`) are whole numbers except where noted:
 `str agi sta int spi` primary stats, `ap` attack power (melee and ranged), `rap` extra ranged attack power, `fap` (reserved, feral),
 `sp` spell power (damage and healing), `sp_fire sp_frost sp_nature sp_shadow sp_arcane sp_holy` school damage only (spell damage that applies to all schools is written to every school),
 `heal` healing only, `mp5`, `hp5`, `hit`, `crit` (melee/ranged, percent), `shit`, `scrit` (spell, percent), `haste` (rating), `exp` (expertise rating),
-`def` (defense skill), `dodge`, `parry`, `block` (ratings as stored by the game), `bv` block value, `r_fire r_frost r_nature r_shadow r_arcane` resistances,
+`def` (defense skill), `dodge`, `parry`, `block` (percent), `bv` block value, `r_fire r_frost r_nature r_shadow r_arcane` resistances,
 `hp`, `mana`, `barmor` (bonus armor), `wskill`.
 
-- Forever stores hit and crit as ratings. At level 60 the data holds exactly 10 hit rating and 14 crit rating per 1 percent, so `hit` and `crit` are written as percent (rating divided by 10 and 14, two decimals). Equip effects that grant percent hit or crit are added to the same keys. All other rating-like stats (`haste`, `exp`, `def`, `dodge`, `parry`, `block`) are the raw values from the game.
+- Forever stores hit, crit, dodge, parry and block as ratings. At level 60 one percent is 10 hit, 14 crit, 12 dodge, 15 parry or 5 block rating, so these are written as percent (two decimals). Hit and crit count for spells, too; `shit` and `scrit` only appear where an effect names spells alone. Equip effects that grant percent are added to the same keys. `haste` and `exp` are the raw values from the game.
 - `wskill` is an object `{ "<skillLineId>": bonus }`, for example `{"172": 3}` for +3 two-handed axes (SkillLine ids: 43 swords, 44 axes, 54 maces, 55 two-handed swords, 160 two-handed maces, 172 two-handed axes, 173 daggers, 473 fist weapons, and so on).
 - Item stats come from the item budget (`StatPercentEditor * RandPropPoints / 10000`, rounded). Equip effects are translated into stats where possible. Effects that cannot be a stat (and stats without a key, such as spell penetration, weapon damage, profession skills or "against Undead" bonuses) become `fx` texts. Texts with placeholders that cannot be resolved are dropped.
 
@@ -83,6 +85,10 @@ Sources in `src`:
 
 At most 8 drops, 8 objects and 8 containers are kept per item, highest chance first.
 
+### classes
+
+What each class can wear and the stat weights of its builds, see [weights/README.md](weights/README.md).
+
 ### npcs, objects, quests
 
 - npc: `n, de, lo, hi` (level range), `r` (0 normal, 1 elite, 2 rare elite, 3 boss, 4 rare), `z` zone (AreaTable id), `m` UI map id, `x, y` (0-100), `i` instance map id (instead of coordinates), `f` ("A" or "H" if friendly to one side only).
@@ -93,6 +99,13 @@ At most 8 drops, 8 objects and 8 containers are kept per item, highest chance fi
 ### manifest
 
 `schema`, `revision` (first 16 hex digits of the SHA-256 of `gear.json`), `sha256`, `bytes`, `game`, `counts` (`items`, `estimated`, `withSource`, `withoutSource`, `q2to5`, ...), `sources` (name, url, license, version).
+
+## Corrections by hand
+
+- `overrides/sources.json`: additional sources, `{"<item id>": [{"t": "quest", "id": 1}]}`
+- `overrides/npcs.json`: where an NPC without a known spawn is, `{"<npc id>": {"i": 409}}` (instance) or `{"z": 1377}` (zone)
+- `overrides/exclude.json`: items nobody can get
+- `weights/classes.json`: classes, builds and stat weights
 
 ## Run it locally
 

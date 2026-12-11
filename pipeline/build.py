@@ -14,7 +14,7 @@ KEY_ORDER = {
     "npcs": ("n", "de", "lo", "hi", "r", "z", "m", "x", "y", "i", "f"),
     "objects": ("n", "de", "z", "m", "x", "y", "i"),
     "quests": ("n", "de", "l", "rl", "f", "cl", "s", "z"),
-    "items": ("n", "de", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "e", "src"),
+    "items": ("n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "e", "src"),
 }
 SRC_ORDER = ("t", "id", "p", "n", "de", "sk", "lv", "sp", "lo", "hi", "rank", "f")
 
@@ -31,10 +31,16 @@ def dumps(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
 
 
-def render(game, sections):
+def load_classes():
+    """The classes with their usable gear and the stat weights of their builds (weights/classes.json)."""
+    with open(os.path.join(ROOT, "weights", "classes.json"), "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def render(game, classes, sections):
     """One record per line, sorted by id, no timestamps."""
     lines = ['{"schema":%d,"game":%s,' % (SCHEMA, dumps(game))]
-    parts = []
+    parts = ['"classes":{\n' + ",\n".join('"%s":%s' % (k, dumps(classes[k])) for k in sorted(classes)) + "\n}"]
     for name, table in sections:
         body = ",\n".join('"%s":%s' % (k, dumps(table[k])) for k in sorted(table, key=int))
         parts.append('"%s":{%s}' % (name, "\n" + body + "\n" if body else ""))
@@ -43,14 +49,15 @@ def render(game, sections):
     return "\n".join(lines)
 
 
-def load_overrides():
-    path = os.path.join(ROOT, "overrides", "sources.json")
+def load_overrides(name, kind=dict):
+    """A hand maintained file from overrides/: sources.json, npcs.json (places), exclude.json (items nobody can get)."""
+    path = os.path.join(ROOT, "overrides", name + ".json")
     if not os.path.exists(path):
-        return {}
+        return kind()
     with open(path, "r", encoding="utf-8") as fh:
         data = json.load(fh)
-    if not isinstance(data, dict):
-        raise SystemExit("overrides/sources.json must be an object")
+    if not isinstance(data, kind):
+        raise SystemExit("overrides/%s.json has the wrong form" % name)
     return data
 
 
@@ -77,11 +84,18 @@ def build(build_id=None, offline=False, out_dir=None):
         estimated = itemlib.estimated_items(tables, vm_rows)
         for iid in estimated:
             items[iid] = itemlib.compute_item_vm(tables, vm_rows[iid], vm_de.get(iid))
+        for iid in load_overrides("exclude", list):
+            items.pop(iid, None)
+        estimated = [iid for iid in estimated if iid in items]
+        for iid, rec in items.items():
+            icon = itemlib.icon_of(tables, iid)
+            if icon:
+                rec["ic"] = icon
         print("items:", len(items), "of which estimated:", len(estimated))
         questie = sources.Questie(q_dir)
         vm = sources.VM(conn)
         src, npcs, objs, quests, zones, instances, factions, skills = sources.gather(
-            tables, items, questie, vm, vm_rows, load_overrides())
+            tables, items, questie, vm, vm_rows, load_overrides("sources"), load_overrides("npcs"))
     finally:
         conn.close()
 
@@ -101,7 +115,7 @@ def build(build_id=None, offline=False, out_dir=None):
         ("sets", {k: ordered(v, ("n", "de", "items")) for k, v in sets.items()}),
         ("items", out_items),
     ]
-    text = render(build_id, sections)
+    text = render(build_id, load_classes(), sections)
     data = text.encode("utf-8")
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "gear.json"), "wb") as fh:
