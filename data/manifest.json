@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "revision": "31917d8807ca1dd8",
+ "sha256": "31917d8807ca1dd8ee7d350d86547275acd52b8c46a15b263e96ad553b08fe5c",
+ "bytes": 3584335,
+ "game": "1.60.1.71346",
+ "counts": {
+  "items": 10942,
+  "estimated": 4839,
+  "withSource": 9137,
+  "withoutSource": 1805,
+  "q2to5": 9771,
+  "q2to5WithSource": 8292,
+  "q2to5WithoutSource": 1479,
+  "npcs": 1991,
+  "objects": 119,
+  "quests": 1046,
+  "sets": 211
+ },
+ "sources": [
+  {
+   "name": "wago.tools (game tables, product wowf)",
+   "url": "https://wago.tools/db2",
+   "license": "game data, see README",
+   "version": "1.60.1.71346"
+  },
+  {
+   "name": "Questie/QuestieDB (data/Forever)",
+   "url": "https://github.com/Questie/QuestieDB",
+   "license": "GPL-3.0",
+   "version": "fd2269f554a8a27947ac252c1de539eca3b07946"
+  },
+  {
+   "name": "vmangos/core (db_latest, db-sqlite)",
+   "url": "https://github.com/vmangos/core/releases/tag/db_latest",
+   "license": "GPL-2.0-or-later",
+   "version": "a01f5fd"
+  }
+ ]
+}
