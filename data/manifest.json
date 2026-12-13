@@ -28,13 +28,13 @@
    "name": "Questie/QuestieDB (data/Forever)",
    "url": "https://github.com/Questie/QuestieDB",
    "license": "GPL-3.0",
-   "version": "1fe38c78a2b4cebe09f8d8a0e50181f0d59681b3"
+   "version": "bf3b4a0f6dab5d46f5b2d1b6cfca515829e2be9f"
   },
   {
    "name": "vmangos/core (db_latest, db-sqlite)",
    "url": "https://github.com/vmangos/core/releases/tag/db_latest",
    "license": "GPL-2.0-or-later",
-   "version": "a01f5fd"
+   "version": "4cde981"
   }
  ]
 }
