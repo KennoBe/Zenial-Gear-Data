@@ -69,8 +69,8 @@ class HandItemsTest(unittest.TestCase):
             "items": {100: {"n": "New Axe", "q": 3, "src": [{"t": "quest", "id": 900}]},
                       200: {"n": "Known Staff", "src": [{"t": "quest", "id": 901}]},
                       300: {"n": "Sourced", "src": [{"t": "drop", "id": 50}]}},
-            "quests": {900: {"n": "Q1"}, 901: {"n": "Q2"}, 999: {"n": "Unused"}},
-            "npcs": {50: {"n": "Boss"}},
+            "quests": {900: {"n": "Q1", "s": ["n", 60]}, 901: {"n": "Q2"}, 999: {"n": "Unused", "s": ["n", 70]}},
+            "npcs": {50: {"n": "Boss"}, 60: {"n": "Giver"}, 70: {"n": "Unused giver"}},
         }
 
     def test_merge_and_prune(self):
@@ -85,7 +85,9 @@ class HandItemsTest(unittest.TestCase):
         self.assertEqual(items[300]["src"], [{"t": "quest", "id": 1}])
         self.assertEqual(sorted(keep["items"]), [100, 200])
         self.assertEqual(sorted(keep["quests"]), [900, 901])
-        self.assertEqual(keep["npcs"], {})
+        # the giver of a kept hand quest stays, the boss of the dropped item and the unused giver go
+        self.assertEqual(sorted(keep["npcs"]), [60])
+        self.assertEqual(sorted(npcs), [60])
         self.assertEqual(sorted(quests), [1, 900, 901])
 
     def test_real_quest_wins(self):

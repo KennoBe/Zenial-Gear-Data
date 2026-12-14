@@ -1,5 +1,12 @@
 {
- "items": {},
- "quests": {},
- "npcs": {}
+ "items": {
+  "251533": {"n": "Forsaken Greataxe", "ic": 132409, "q": 3, "il": 24, "rl": 0, "s": 17, "c": 2, "k": 1, "b": 1, "d": [49, 74, 3.0, 20.5], "st": {"sta": 4, "str": 8}, "fx": [{"t": "equip", "de": "Erhöht die Bewegungsgeschwindigkeit im Silberwald und im Vorgebirge von Hillsbrad um 2%.", "en": "Increases movement speed by 2% in Silverpine Forest and Hillsbrad Foothills."}], "src": [{"t": "quest", "id": 92422}]},
+  "251534": {"n": "Gnarled Necromancer's Staff", "ic": 135153, "q": 3, "il": 24, "rl": 0, "s": 17, "c": 2, "k": 10, "b": 1, "d": [45, 69, 2.8, 20.36], "st": {"spi": 10}, "fx": [{"t": "equip", "de": "Erhöht die Bewegungsgeschwindigkeit im Silberwald und im Vorgebirge von Hillsbrad um 2%.", "en": "Increases movement speed by 2% in Silverpine Forest and Hillsbrad Foothills."}], "src": [{"t": "quest", "id": 92422}]}
+ },
+ "quests": {
+  "92422": {"n": "The Wrath of Rath'mael", "de": "Der Zorn von Rath'mael", "l": 22, "rl": 15, "f": "H", "s": ["n", 251001], "z": 85}
+ },
+ "npcs": {
+  "251001": {"n": "Deathguard Kristof", "de": "Todeswache Kristof", "r": 0, "z": 85, "m": 1420, "x": 65.2, "y": 60.2, "f": "H"}
+ }
 }

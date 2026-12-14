@@ -94,6 +94,10 @@ def merge_hand_items(items, quests, npcs, hand):
                 used["quests"].add(s.get("id"))
             elif s.get("t") in ("drop", "vendor"):
                 used["npcs"].add(s.get("id"))
+    for qid in used["quests"]:
+        start = (hand["quests"].get(qid) or {}).get("s")
+        if start and start[0] == "n":
+            used["npcs"].add(start[1])
     out = {"items": keep}
     for name, table in (("quests", quests), ("npcs", npcs)):
         out[name] = {k: v for k, v in hand[name].items() if k in used[name]}

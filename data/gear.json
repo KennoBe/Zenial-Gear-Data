@@ -1989,7 +1989,8 @@
 "16787":{"n":"Argent Outfitter","de":"Argentumausstatter","lo":1,"hi":1,"r":0,"z":1497,"m":1458,"x":65.0,"y":45.6},
 "16788":{"n":"Festival Flamekeeper","de":"Flammenbewahrer","lo":60,"hi":60,"r":1,"z":141,"m":1438,"x":56.6,"y":91.9},
 "16817":{"n":"Festival Loremaster","de":"Meister der Lehren","lo":60,"hi":60,"r":1,"z":141,"m":1438,"x":56.5,"y":92.2,"f":"A"},
-"16818":{"n":"Festival Talespinner","de":"Geschichtenerzähler","lo":60,"hi":60,"r":1,"z":1497,"m":1458,"x":66.5,"y":37.8,"f":"H"}
+"16818":{"n":"Festival Talespinner","de":"Geschichtenerzähler","lo":60,"hi":60,"r":1,"z":1497,"m":1458,"x":66.5,"y":37.8,"f":"H"},
+"251001":{"n":"Deathguard Kristof","de":"Todeswache Kristof","r":0,"z":85,"m":1420,"x":65.2,"y":60.2,"f":"H"}
 },
 "objects":{
 "31":{"n":"Old Lion Statue","de":"Alte Löwenstatue","z":44,"m":1433,"x":79.4,"y":46.8},
@@ -3133,7 +3134,8 @@
 "9323":{"n":"Wild Fires in the Eastern Kingdoms","de":"Glühende Feuer in den Östlichen Königreichen","l":60,"rl":50,"s":["n",16788]},
 "9333":{"n":"Argent Dawn Gloves","de":"Handschuhe der Argentumdämmerung","l":60,"rl":55,"f":"H","s":["n",16787]},
 "9339":{"n":"A Thief's Reward","de":"Der Lohn des Diebes","l":60,"rl":50,"f":"H","s":["n",16818]},
-"9365":{"n":"A Thief's Reward","de":"Der Lohn des Diebes","l":60,"rl":50,"f":"A","s":["n",16817]}
+"9365":{"n":"A Thief's Reward","de":"Der Lohn des Diebes","l":60,"rl":50,"f":"A","s":["n",16817]},
+"92422":{"n":"The Wrath of Rath'mael","de":"Der Zorn von Rath'mael","l":22,"rl":15,"f":"H","s":["n",251001],"z":85}
 },
 "zones":{
 "1":{"n":"Dun Morogh","de":"Dun Morogh","m":1426},
@@ -12818,8 +12820,8 @@
 "250621":{"n":"Strange Copper Boots","de":"Seltsame Bronzestiefel","ic":132582,"q":3,"il":15,"rl":10,"s":8,"c":4,"k":3,"b":1,"ar":109,"st":{"sp":5,"sta":4},"src":[{"t":"craft","sk":164,"sp":1252230}]},
 "251485":{"n":"Edward's Knife","de":"Edwards Messer","ic":135650,"q":2,"il":24,"rl":0,"s":13,"c":2,"k":15,"b":1,"d":[13,26,1.6,12.19],"st":{"agi":2,"sta":2}},
 "251486":{"n":"Tabitha's Cuffs","de":"Tabithas Manschetten","ic":132609,"q":2,"il":24,"rl":0,"s":9,"c":4,"k":1,"b":1,"ar":17,"st":{"sp":3,"sta":4}},
-"251533":{"n":"Forsaken Greataxe","ic":132409,"q":3,"il":24,"rl":0,"s":17,"c":2,"k":1,"b":1,"d":[49,74,3.0,20.5],"st":{"sta":4,"str":8},"fx":[{"t":"equip","de":"Erhöht die Bewegungsgeschwindigkeit im Silberwald und im Vorgebirge von Hillsbrad um 2%.","en":"Increases movement speed by 2% in Silverpine Forest and Hillsbrad Foothills."}]},
-"251534":{"n":"Gnarled Necromancer's Staff","ic":135153,"q":3,"il":24,"rl":0,"s":17,"c":2,"k":10,"b":1,"d":[45,69,2.8,20.36],"st":{"spi":10},"fx":[{"t":"equip","de":"Erhöht die Bewegungsgeschwindigkeit im Silberwald und im Vorgebirge von Hillsbrad um 2%.","en":"Increases movement speed by 2% in Silverpine Forest and Hillsbrad Foothills."}]},
+"251533":{"n":"Forsaken Greataxe","ic":132409,"q":3,"il":24,"rl":0,"s":17,"c":2,"k":1,"b":1,"d":[49,74,3.0,20.5],"st":{"sta":4,"str":8},"fx":[{"t":"equip","de":"Erhöht die Bewegungsgeschwindigkeit im Silberwald und im Vorgebirge von Hillsbrad um 2%.","en":"Increases movement speed by 2% in Silverpine Forest and Hillsbrad Foothills."}],"src":[{"t":"quest","id":92422}]},
+"251534":{"n":"Gnarled Necromancer's Staff","ic":135153,"q":3,"il":24,"rl":0,"s":17,"c":2,"k":10,"b":1,"d":[45,69,2.8,20.36],"st":{"spi":10},"fx":[{"t":"equip","de":"Erhöht die Bewegungsgeschwindigkeit im Silberwald und im Vorgebirge von Hillsbrad um 2%.","en":"Increases movement speed by 2% in Silverpine Forest and Hillsbrad Foothills."}],"src":[{"t":"quest","id":92422}]},
 "251932":{"n":"Sharpened Cirrusfly Stinger","ic":132274,"q":1,"il":4,"rl":1,"s":21,"c":2,"k":15,"d":[1,3,1.6,1.25]},
 "251960":{"n":"Yngwe's Axe","de":"Yngwes Axt","ic":5502806,"q":2,"il":10,"rl":5,"s":17,"c":2,"k":1,"b":2,"d":[18,28,3.3,6.97],"st":{"agi":1,"ap":1}},
 "251962":{"n":"Violet Sash","ic":132493,"q":2,"il":36,"rl":0,"s":6,"c":4,"k":1,"b":1,"ar":27,"st":{"int":9,"sp":6}},
