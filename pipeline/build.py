@@ -61,6 +61,61 @@ def load_overrides(name, kind=dict):
     return data
 
 
+HAND_SECTIONS = ("items", "quests", "npcs")
+
+
+def load_hand_items():
+    """overrides/items.json: items the sources do not have yet, with the quests and npcs their sources need."""
+    data = load_overrides("items")
+    for name in HAND_SECTIONS:
+        if not isinstance(data.get(name, {}), dict):
+            raise SystemExit("overrides/items.json: %s has the wrong form" % name)
+    return {name: {int(k): v for k, v in (data.get(name) or {}).items()} for name in HAND_SECTIONS}
+
+
+def merge_hand_items(items, quests, npcs, hand):
+    """Use the hand entries where the sources fall short. An item entry is dropped as soon as the sources
+    have the item with a source; until then the game values win and the hand entry only adds its sources.
+    Returns the hand entries that are still needed."""
+    keep = {}
+    for iid, rec in hand["items"].items():
+        if iid in items:
+            if items[iid].get("src"):
+                continue
+            if rec.get("src"):
+                items[iid]["src"] = rec["src"]
+        else:
+            items[iid] = dict(rec)
+        keep[iid] = rec
+    used = {"quests": set(), "npcs": set()}
+    for rec in keep.values():
+        for s in rec.get("src") or []:
+            if s.get("t") == "quest":
+                used["quests"].add(s.get("id"))
+            elif s.get("t") in ("drop", "vendor"):
+                used["npcs"].add(s.get("id"))
+    out = {"items": keep}
+    for name, table in (("quests", quests), ("npcs", npcs)):
+        out[name] = {k: v for k, v in hand[name].items() if k in used[name]}
+        for k, v in out[name].items():
+            table.setdefault(k, v)
+    return out
+
+
+def write_hand_items(hand):
+    path = os.path.join(ROOT, "overrides", "items.json")
+    lines = []
+    for name in HAND_SECTIONS:
+        body = ",\n".join('  "%d": %s' % (k, json.dumps(hand[name][k], ensure_ascii=False))
+                          for k in sorted(hand[name]))
+        lines.append(' "%s": {%s}' % (name, "\n" + body + "\n " if body else ""))
+    text = "{\n" + ",\n".join(lines) + "\n}\n"
+    old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+    if text != old:
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+
+
 def build(build_id=None, offline=False, out_dir=None):
     out_dir = out_dir or os.path.join(ROOT, "data")
     if build_id is None:
@@ -73,6 +128,7 @@ def build(build_id=None, offline=False, out_dir=None):
             build_id = fetch.latest_wago_build()
     print("wago build", build_id)
     fetch.fetch_wago(build_id, offline=offline)
+    fetch.fetch_hotfixes(build_id, offline=offline)
     q_dir, q_sha = fetch.fetch_questie(offline=offline)
     vm_path, vm_tag = fetch.fetch_vmangos(offline=offline)
 
@@ -102,6 +158,11 @@ def build(build_id=None, offline=False, out_dir=None):
     for iid, lst in src.items():
         if lst:
             items[iid]["src"] = lst
+    hand = merge_hand_items(items, quests, npcs, load_hand_items())
+    write_hand_items(hand)
+    print("hotfixed items:", len(tables.hotfixed), "hand items:", len(hand["items"]))
+    # Changes only when the hotfix rows in use change, so an unchanged day creates no commit.
+    hotfix_version = hashlib.sha256(dumps([[i, tables.sparse[i]] for i in tables.hotfixed]).encode("utf-8")).hexdigest()[:16]
     sets = itemlib.build_sets(tables, items)
     out_items = {i: ordered(rec, KEY_ORDER["items"]) for i, rec in items.items()}
     for rec in out_items.values():
@@ -131,6 +192,7 @@ def build(build_id=None, offline=False, out_dir=None):
         "q2to5WithSource": sum(1 for i in q25 if items[i].get("src")),
         "q2to5WithoutSource": sum(1 for i in q25 if not items[i].get("src")),
         "npcs": len(npcs), "objects": len(objs), "quests": len(quests), "sets": len(sets),
+        "hotfixed": len(tables.hotfixed), "byHand": len(hand["items"]),
     }
     sha = hashlib.sha256(data).hexdigest()
     manifest = {
@@ -143,6 +205,8 @@ def build(build_id=None, offline=False, out_dir=None):
         "sources": [
             {"name": "wago.tools (game tables, product wowf)", "url": "https://wago.tools/db2",
              "license": "game data, see README", "version": build_id},
+            {"name": "wago.tools (hotfixes, product wowf)", "url": "https://wago.tools/hotfixes",
+             "license": "game data, see README", "version": hotfix_version},
             {"name": "Questie/QuestieDB (data/Forever)", "url": "https://github.com/Questie/QuestieDB",
              "license": "GPL-3.0", "version": q_sha},
             {"name": "vmangos/core (db_latest, db-sqlite)", "url": "https://github.com/vmangos/core/releases/tag/db_latest",

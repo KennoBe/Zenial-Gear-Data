@@ -1,40 +1,48 @@
 {
  "schema": 1,
- "revision": "a0308d3f37242f45",
- "sha256": "a0308d3f37242f4516241d0bac56db5c526d0cf02c9e45c1d735b59183d1f4ce",
- "bytes": 3647903,
- "game": "1.60.1.71346",
+ "revision": "9c612ed2e0243101",
+ "sha256": "9c612ed2e02431018b279502f1ee7470a46579f09f84a9ce684aeec30a439823",
+ "bytes": 3836107,
+ "game": "1.60.1.71427",
  "counts": {
-  "items": 10937,
-  "estimated": 4835,
-  "withSource": 9131,
-  "withoutSource": 1806,
-  "q2to5": 9766,
-  "q2to5WithSource": 8286,
-  "q2to5WithoutSource": 1480,
+  "items": 12484,
+  "estimated": 719,
+  "withSource": 9249,
+  "withoutSource": 3235,
+  "q2to5": 11313,
+  "q2to5WithSource": 8420,
+  "q2to5WithoutSource": 2893,
   "npcs": 1979,
   "objects": 94,
   "quests": 1046,
-  "sets": 211
+  "sets": 237,
+  "hotfixed": 7707,
+  "byHand": 0
  },
  "sources": [
   {
    "name": "wago.tools (game tables, product wowf)",
    "url": "https://wago.tools/db2",
    "license": "game data, see README",
-   "version": "1.60.1.71346"
+   "version": "1.60.1.71427"
+  },
+  {
+   "name": "wago.tools (hotfixes, product wowf)",
+   "url": "https://wago.tools/hotfixes",
+   "license": "game data, see README",
+   "version": "53bb0873d478cca3"
   },
   {
    "name": "Questie/QuestieDB (data/Forever)",
    "url": "https://github.com/Questie/QuestieDB",
    "license": "GPL-3.0",
-   "version": "bf3b4a0f6dab5d46f5b2d1b6cfca515829e2be9f"
+   "version": "fd2269f554a8a27947ac252c1de539eca3b07946"
   },
   {
    "name": "vmangos/core (db_latest, db-sqlite)",
    "url": "https://github.com/vmangos/core/releases/tag/db_latest",
    "license": "GPL-2.0-or-later",
-   "version": "4cde981"
+   "version": "a01f5fd"
   }
  ]
 }

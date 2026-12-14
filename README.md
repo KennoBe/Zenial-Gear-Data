@@ -15,6 +15,7 @@ This project is not affiliated with or endorsed by Blizzard Entertainment. World
 | Source | Used for | License |
 |---|---|---|
 | [wago.tools](https://wago.tools/db2) game tables (build of product `wowf`) | item budget, weapon damage, armor, spell effects, names (en/de), zones, maps, professions, factions | game data, fetched politely and cached per build |
+| [wago.tools hotfixes](https://wago.tools/hotfixes) (product `wowf`, table `ItemSparse`) | items that reach the game only as hotfixes (new items, changed values); they replace the rows of the game tables | game data, read 25 rows per page with 1 s between pages; after the first run of a build only the new rows |
 | [Questie/QuestieDB](https://github.com/Questie/QuestieDB) `data/Forever/*.lua` | Forever quests, NPC/object spawns and levels, vendor and drop hints | the Questie team allows copies under GPL-3.0 terms, see its [LICENSE.md](https://github.com/Questie/QuestieDB/blob/master/LICENSE.md) |
 | [vmangos/core](https://github.com/vmangos/core/releases/tag/db_latest) release `db_latest`, asset `db-sqlite-*.zip` | loot tables with chances, vendors, quest rewards, German NPC/quest names, Classic item templates for items missing in the game tables | GPL-2.0-or-later |
 
@@ -54,7 +55,7 @@ Only referenced npcs, objects, quests, zones, instances, factions, skills and se
 | `d` | weapon `[min, max, speed, dps]`; dps is derived from the rounded damage range, like the tooltip |
 | `st` | stats, see below |
 | `fx` | effect texts `[{t:"equip"/"use"/"proc", de, en}]` for effects that are not stats |
-| `e` | `1` = estimated: the item is missing in the game tables, values come from the Classic item template (vmangos). Forever may have changed such items. |
+| `e` | `1` = estimated: the item is missing in the game tables and their hotfixes, values come from the Classic item template (vmangos). Forever may have changed such items. |
 | `src` | where to get it, best first |
 
 Stats (`st`) are whole numbers except where noted:
@@ -105,6 +106,10 @@ What each class can wear and the stat weights of its builds, see [weights/README
 - `overrides/sources.json`: additional sources, `{"<item id>": [{"t": "quest", "id": 1}]}`
 - `overrides/npcs.json`: where an NPC without a known spawn is, `{"<npc id>": {"i": 409}}` (instance) or `{"z": 1377}` (zone)
 - `overrides/exclude.json`: items nobody can get
+- `overrides/items.json`: items the sources do not know yet, with the quests and npcs their sources need, in the format of `data/gear.json`:
+  `{"items": {"<id>": {...}}, "quests": {"<id>": {...}}, "npcs": {"<id>": {...}}}`.
+  If the sources have the item but no source for it, the game values are used and the entry only adds its `src`.
+  As soon as the sources have the item with a source, the build removes the entry (and the quests and npcs only it used) from the file.
 - `weights/classes.json`: classes, builds and stat weights
 
 ## Run it locally
@@ -126,11 +131,13 @@ The build is deterministic: the same sources produce byte-identical files.
 
 ## Automation
 
-`.github/workflows/update.yml` runs daily: tests, build, validate, and only if `data/` changed it commits as `github-actions[bot]`.
+`.github/workflows/update.yml` runs daily: tests, build, validate, and only if `data/` or `overrides/items.json` changed it commits as `github-actions[bot]`. The hotfixes are kept in the Actions cache between runs.
 
 ## Known limits
 
-- Items that are missing in the game tables and in the Classic item templates are not included.
+- Items that are missing in the game tables, their hotfixes and the Classic item templates are only included when entered in `overrides/items.json`.
+- New quests (for example of new dungeons) are missing until Questie has them; their rewards need an entry in `overrides/items.json` to get a source.
+- wago.tools lists the hotfixes of `wowf` in English only: items that exist only as hotfixes have no German name.
 - NPCs that are spawned by scripts have no location.
 - Drop chances come from the Classic loot tables and may differ in Forever.
 - Robes use the chest armor factor (the game table has none for robes).

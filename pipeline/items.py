@@ -116,6 +116,32 @@ def _i(v):
             return 0
 
 
+def _flatten(values):
+    out = []
+    for v in values:
+        if isinstance(v, list):
+            out.extend(_flatten(v))
+        else:
+            out.append(v)
+    return out
+
+
+def apply_hotfix_rows(table, header, rows):
+    """Put hotfix rows (record id -> nested value list in table column order) into `table`, replacing
+    the row from the table file. Rows that do not fit the columns are skipped. Returns the record ids used."""
+    used = []
+    for rid in sorted(rows):
+        flat = _flatten(rows[rid])
+        if len(flat) != len(header) or any(isinstance(v, (dict, bool)) for v in flat):
+            continue
+        row = {h: ("" if v is None else str(v)) for h, v in zip(header, flat)}
+        if _i(row.get("ID")) != rid:
+            continue
+        table[rid] = row
+        used.append(rid)
+    return used
+
+
 class Tables:
     """All wago tables needed for the item computation, indexed."""
 
@@ -125,6 +151,10 @@ class Tables:
         self.item = {_i(r["ID"]): r for r in rd("Item")}
         self.sparse = {_i(r["ID"]): r for r in rd("ItemSparse")}
         self.sparse_de = {_i(r["ID"]): r for r in rd("ItemSparse", "deDE")}
+        hot = fetch.read_hotfixes(build, "ItemSparse")
+        header = fetch.csv_header(build, "ItemSparse")
+        self.hotfixed = apply_hotfix_rows(self.sparse, header, hot["enUS"])
+        apply_hotfix_rows(self.sparse_de, fetch.csv_header(build, "ItemSparse", "deDE"), hot["deDE"])
         self.rpp = {_i(r["ID"]): r for r in rd("RandPropPoints")}
         self.dmg = {}
         for key, table in (("1h", "ItemDamageOneHand"), ("1hc", "ItemDamageOneHandCaster"),

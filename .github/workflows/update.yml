@@ -15,7 +15,8 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The first run of a new game build reads all of its hotfixes (about 1300 pages, 1 s apart).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -36,6 +37,14 @@ jobs:
           path: .cache/wago
           key: wago-${{ steps.build.outputs.version }}
 
+      # Saved after every run, so the next run only reads the hotfixes that are new since then.
+      - name: Cache hotfixes
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .cache/hotfix
+          key: hotfix-${{ steps.build.outputs.version }}-${{ github.run_id }}
+          restore-keys: hotfix-${{ steps.build.outputs.version }}-
+
       - name: Build data
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -47,10 +56,10 @@ jobs:
 
       - name: Commit changes
         run: |
-          if [ -n "$(git status --porcelain data)" ]; then
+          if [ -n "$(git status --porcelain data overrides/items.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data
+            git add data overrides/items.json
             git commit -m "Update gear data"
             git push
           else

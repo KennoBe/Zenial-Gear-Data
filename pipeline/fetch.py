@@ -4,6 +4,7 @@ Everything fetched here is untrusted data. Files are only ever parsed as data
 (CSV, a small Lua table literal parser, read-only SQLite) and never executed.
 """
 import csv
+import html
 import io
 import json
 import os
@@ -13,6 +14,7 @@ import shutil
 import sqlite3
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -23,6 +25,12 @@ CACHE = os.path.join(ROOT, ".cache")
 WAGO_PRODUCT = "wowf"
 WAGO_BUILDS_URL = "https://wago.tools/api/builds"
 WAGO_CSV_URL = "https://wago.tools/db2/{table}/csv?build={build}&locale={locale}"
+WAGO_HOTFIX_URL = "https://wago.tools/hotfixes?product={product}&search={search}&page={page}"
+# Rows that reach the game client as hotfixes, not in the table files: new items and changed values.
+HOTFIX_TABLES = ("ItemSparse",)
+HOTFIX_LOCALES = ("enUS", "deDE")
+MAX_HOTFIX_PAGE_BYTES = 4 * 1024 * 1024
+MAX_HOTFIX_PAGES = 4000
 QUESTIE_REPO = "Questie/QuestieDB"
 QUESTIE_FILES = ["foreverItemDB.lua", "foreverNpcDB.lua", "foreverObjectDB.lua", "foreverQuestDB.lua"]
 VMANGOS_RELEASE_URL = "https://api.github.com/repos/vmangos/core/releases/tags/db_latest"
@@ -148,6 +156,101 @@ def fetch_wago(build, offline=False):
             if head.startswith(b"<") or head.startswith(b"{") or b"," not in data[:2000]:
                 raise FetchError("unexpected (non-CSV) answer for %s" % url)
             _write(path, data)
+
+
+def hotfix_path(build, table):
+    return os.path.join(CACHE, "hotfix", build, table + ".json")
+
+
+_DATA_PAGE = re.compile(r'data-page="([^"]*)"')
+
+
+def parse_hotfix_page(text):
+    """The hotfix list embedded in one page of wago.tools/hotfixes (a JSON attribute, read as data)."""
+    m = _DATA_PAGE.search(text)
+    if not m:
+        raise FetchError("no hotfix list in the page")
+    page = json.loads(html.unescape(m.group(1)))
+    hf = (page.get("props") or {}).get("hotfixes") if isinstance(page, dict) else None
+    if not isinstance(hf, dict) or not isinstance(hf.get("data"), list):
+        raise FetchError("unexpected hotfix page")
+    return hf
+
+
+def collect_hotfix_rows(rows, data, table, build_no, known_top):
+    """Add the rows of one page to `rows` ("locale:record" -> [id, status, data], newest kept).
+    Returns (stop, top): stop once a row is reached that an earlier complete run has seen."""
+    top = 0
+    for r in data:
+        if not isinstance(r, dict) or not isinstance(r.get("id"), int):
+            continue
+        rid = r["id"]
+        if known_top and rid <= known_top:
+            return True, top
+        top = max(top, rid)
+        if r.get("table_name") != table or r.get("build") != build_no or r.get("locale") not in HOTFIX_LOCALES:
+            continue
+        if not isinstance(r.get("record_id"), int):
+            continue
+        key = "%s:%d" % (r["locale"], r["record_id"])
+        old = rows.get(key)
+        if old is None or old[0] < rid:
+            rows[key] = [rid, r.get("status"), r.get("data")]
+    return False, top
+
+
+def fetch_hotfixes(build, offline=False):
+    """Cache the hotfix rows of `build` for HOTFIX_TABLES from wago.tools (newest first, 25 per page,
+    1 s between requests). A later run only reads up to the newest row the last complete run has seen."""
+    build_no = int(build.rsplit(".", 1)[1])
+    for table in HOTFIX_TABLES:
+        path = hotfix_path(build, table)
+        state = {"complete": False, "top": 0, "rows": {}}
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as fh:
+                state = json.load(fh)
+        if offline:
+            if not os.path.exists(path):
+                print("offline: no hotfixes cached for", build, table)
+            continue
+        known_top = state["top"] if state.get("complete") else 0
+        rows, top = state.get("rows") or {}, state.get("top") or 0
+        search = urllib.parse.quote("%d %s" % (build_no, table.lower()))
+        page = 1
+        while True:
+            url = WAGO_HOTFIX_URL.format(product=WAGO_PRODUCT, search=search, page=page)
+            hf = parse_hotfix_page(_get(url, MAX_HOTFIX_PAGE_BYTES).decode("utf-8"))
+            stop, page_top = collect_hotfix_rows(rows, hf["data"], table, build_no, known_top)
+            top = max(top, page_top)
+            last = hf.get("last_page")
+            if stop or not hf["data"] or not isinstance(last, int) or page >= last:
+                break
+            page += 1
+            if page > MAX_HOTFIX_PAGES:
+                raise FetchError("too many hotfix pages for " + table)
+            time.sleep(1.0)
+        print("hotfixes", table, "pages read:", page, "rows kept:", len(rows))
+        _write(path, json.dumps({"complete": True, "top": top, "rows": rows}, separators=(",", ":")).encode("utf-8"))
+
+
+def read_hotfixes(build, table):
+    """locale -> {record id: data list} of the valid newest hotfix rows; empty if none are cached."""
+    path = hotfix_path(build, table)
+    out = {loc: {} for loc in HOTFIX_LOCALES}
+    if not os.path.exists(path):
+        return out
+    with open(path, "r", encoding="utf-8") as fh:
+        rows = json.load(fh).get("rows") or {}
+    for key, (rid, status, data) in rows.items():
+        locale, _, record = key.partition(":")
+        if locale in out and status == 1 and isinstance(data, list):
+            out[locale][int(record)] = data
+    return out
+
+
+def csv_header(build, table, locale="enUS"):
+    with open(wago_csv_path(build, table, locale), "r", encoding="utf-8", newline="") as fh:
+        return next(csv.reader(fh))
 
 
 def read_csv(build, table, locale="enUS"):
