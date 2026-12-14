@@ -108,8 +108,10 @@ What each class can wear and the stat weights of its builds, see [weights/README
 - `overrides/exclude.json`: items nobody can get
 - `overrides/items.json`: items the sources do not know yet, with the quests and npcs their sources need, in the format of `data/gear.json`:
   `{"items": {"<id>": {...}}, "quests": {"<id>": {...}}, "npcs": {"<id>": {...}}}`.
-  If the sources have the item but no source for it, the game values are used and the entry only adds its `src`.
+  If the sources have the item but no source for it, the game values are used and the entry only adds its `src` (`{"src": [...]}` is enough).
+  An item missing in the sources needs a complete entry. Quests and npcs from Questie or vmangos win over the entries here.
   As soon as the sources have the item with a source, the build removes the entry (and the quests and npcs only it used) from the file.
+  The first entries (quest rewards and boss loot of the dungeons, quest givers) were compared by hand against the in-game addon Dungeon Journal by Exehn.
 - `weights/classes.json`: classes, builds and stat weights
 
 ## Run it locally

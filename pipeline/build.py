@@ -73,39 +73,6 @@ def load_hand_items():
     return {name: {int(k): v for k, v in (data.get(name) or {}).items()} for name in HAND_SECTIONS}
 
 
-def merge_hand_items(items, quests, npcs, hand):
-    """Use the hand entries where the sources fall short. An item entry is dropped as soon as the sources
-    have the item with a source; until then the game values win and the hand entry only adds its sources.
-    Returns the hand entries that are still needed."""
-    keep = {}
-    for iid, rec in hand["items"].items():
-        if iid in items:
-            if items[iid].get("src"):
-                continue
-            if rec.get("src"):
-                items[iid]["src"] = rec["src"]
-        else:
-            items[iid] = dict(rec)
-        keep[iid] = rec
-    used = {"quests": set(), "npcs": set()}
-    for rec in keep.values():
-        for s in rec.get("src") or []:
-            if s.get("t") == "quest":
-                used["quests"].add(s.get("id"))
-            elif s.get("t") in ("drop", "vendor"):
-                used["npcs"].add(s.get("id"))
-    for qid in used["quests"]:
-        start = (hand["quests"].get(qid) or {}).get("s")
-        if start and start[0] == "n":
-            used["npcs"].add(start[1])
-    out = {"items": keep}
-    for name, table in (("quests", quests), ("npcs", npcs)):
-        out[name] = {k: v for k, v in hand[name].items() if k in used[name]}
-        for k, v in out[name].items():
-            table.setdefault(k, v)
-    return out
-
-
 def write_hand_items(hand):
     path = os.path.join(ROOT, "overrides", "items.json")
     lines = []
@@ -154,15 +121,14 @@ def build(build_id=None, offline=False, out_dir=None):
         print("items:", len(items), "of which estimated:", len(estimated))
         questie = sources.Questie(q_dir)
         vm = sources.VM(conn)
-        src, npcs, objs, quests, zones, instances, factions, skills = sources.gather(
-            tables, items, questie, vm, vm_rows, load_overrides("sources"), load_overrides("npcs"))
+        src, npcs, objs, quests, zones, instances, factions, skills, hand = sources.gather(
+            tables, items, questie, vm, vm_rows, load_overrides("sources"), load_overrides("npcs"), load_hand_items())
     finally:
         conn.close()
 
     for iid, lst in src.items():
         if lst:
             items[iid]["src"] = lst
-    hand = merge_hand_items(items, quests, npcs, load_hand_items())
     write_hand_items(hand)
     print("hotfixed items:", len(tables.hotfixed), "hand items:", len(hand["items"]))
     # Changes only when the hotfix rows in use change, so an unchanged day creates no commit.

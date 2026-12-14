@@ -1,23 +1,23 @@
 {
  "schema": 1,
- "revision": "64d6bcbcb4825b15",
- "sha256": "64d6bcbcb4825b15f13c6e4af8b081ba6ebfd03d8487b286eb173ced67cd5874",
- "bytes": 3836401,
+ "revision": "a8dffcc005342c4c",
+ "sha256": "a8dffcc005342c4c4db4f15088022096bde0bfa7b7d46ac50637e4bc4933ecb4",
+ "bytes": 3865506,
  "game": "1.60.1.71427",
  "counts": {
   "items": 12484,
   "estimated": 719,
-  "withSource": 9251,
-  "withoutSource": 3233,
+  "withSource": 9699,
+  "withoutSource": 2785,
   "q2to5": 11313,
-  "q2to5WithSource": 8422,
-  "q2to5WithoutSource": 2891,
-  "npcs": 1980,
+  "q2to5WithSource": 8870,
+  "q2to5WithoutSource": 2443,
+  "npcs": 2085,
   "objects": 94,
-  "quests": 1047,
+  "quests": 1110,
   "sets": 237,
   "hotfixed": 7707,
-  "byHand": 2
+  "byHand": 450
  },
  "sources": [
   {

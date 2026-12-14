@@ -284,6 +284,17 @@ class Gatherer:
             return dict(place, m=m) if m else dict(place)
         return {}
 
+    def hand_entity(self, rec, quest=False):
+        """A quest or npc from overrides/items.json; its place goes through _known_place (m is derived,
+        quests keep only the zone)."""
+        if rec is None:
+            return None
+        out = {k: v for k, v in rec.items() if k not in ("z", "m", "x", "y", "i")}
+        place = {k: rec[k] for k in (("z",) if quest else ("i", "z", "x", "y")) if k in rec}
+        loc = self._known_place(place) if place else {}
+        out.update({k: v for k, v in loc.items() if not quest or k == "z"})
+        return out
+
     # ---- entities ----------------------------------------------------------
     def npc(self, nid):
         if nid in self._npc:
@@ -399,9 +410,46 @@ def _bossy(rank):
     return rank in (2, 3, 4)
 
 
-def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places=None):
-    """Return (src per item id, npcs, objects, quests, zones, instances, factions, skills)."""
+def hand_sources(items, src, hand_items):
+    """Use overrides/items.json where the sources fall short. An entry whose item the sources have with a
+    source is dropped; an item the sources have without one keeps its game values and gets the hand sources;
+    an item missing in the sources is taken from the entry if it is complete (has a name).
+    Returns the entries that are still needed."""
+    keep = {}
+    for iid, rec in sorted(hand_items.items()):
+        if iid in items:
+            if src.get(iid):
+                continue
+            src[iid] = [dict(s) for s in rec.get("src") or []]
+        elif "n" in rec:
+            items[iid] = {k: v for k, v in rec.items() if k != "src"}
+            src[iid] = [dict(s) for s in rec.get("src") or []]
+        keep[iid] = rec
+    return keep
+
+
+def hand_kept(keep, hand):
+    """The quests and npcs of overrides/items.json that the kept item entries still use."""
+    quests, npcs = set(), set()
+    for rec in keep.values():
+        for s in rec.get("src") or []:
+            if s.get("t") == "quest":
+                quests.add(s.get("id"))
+            elif s.get("t") in ("drop", "vendor"):
+                npcs.add(s.get("id"))
+    for qid in quests:
+        start = (hand["quests"].get(qid) or {}).get("s")
+        if start and start[0] == "n":
+            npcs.add(start[1])
+    return {"items": keep,
+            "quests": {k: v for k, v in hand["quests"].items() if k in quests},
+            "npcs": {k: v for k, v in hand["npcs"].items() if k in npcs}}
+
+
+def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places=None, hand=None):
+    """Return (src per item id, npcs, objects, quests, zones, instances, factions, skills, kept hand entries)."""
     g = Gatherer(tables, questie, vm, npc_places)
+    hand = hand or {"items": {}, "quests": {}, "npcs": {}}
     vm_items = vm_items or {}
     overrides = overrides or {}
     wanted = set(items)
@@ -596,6 +644,17 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
                     elif s.get("t") == "rep":
                         g.used_factions.add(s["f"])
 
+    # ---- overrides/items.json, only where the sources have nothing
+    keep = hand_sources(items, src, hand["items"])
+
+    def npc_rec(nid):
+        return g.npc(nid) or g.hand_entity(hand["npcs"].get(nid))
+
+    for iid in keep:
+        for s in src.get(iid, []):
+            if s.get("t") == "drop":
+                s["_boss"] = _bossy((npc_rec(s["id"]) or {}).get("r", 0))
+
     # ---- order
     def sort_key(s):
         t = s["t"]
@@ -616,7 +675,7 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
     for lst in src.values():
         for s in lst:
             if s["t"] in ("drop", "vendor"):
-                rec = g.npc(s["id"])
+                rec = npc_rec(s["id"])
                 if rec:
                     npcs[s["id"]] = rec
             elif s["t"] == "obj":
@@ -626,13 +685,13 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
             elif s["t"] == "quest":
                 pending_q.add(s["id"])
     for qid in sorted(pending_q):
-        rec = g.quest(qid)
+        rec = g.quest(qid) or g.hand_entity(hand["quests"].get(qid), quest=True)
         if rec is None:
             continue
         quests[qid] = rec
         st = rec.get("s")
         if st and st[0] == "n" and st[1] not in npcs:
-            r = g.npc(st[1])
+            r = npc_rec(st[1])
             if r:
                 npcs[st[1]] = r
         elif st and st[0] == "o" and st[1] not in objs:
@@ -658,7 +717,7 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
                 for f in sorted(g.used_factions)}
     skills = {s: {"n": g.skill_names[s]["DisplayName_lang"], "de": g.skill_de.get(s) or g.skill_names[s]["DisplayName_lang"]}
               for s in sorted(g.used_skills)}
-    return src, npcs, objs, quests, zones, instances, factions, skills
+    return src, npcs, objs, quests, zones, instances, factions, skills, hand_kept(keep, hand)
 
 
 def _item_name(tables, questie, iid):

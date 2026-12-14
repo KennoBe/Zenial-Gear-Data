@@ -2,9 +2,9 @@ import html
 import json
 import unittest
 
-from pipeline import build as B
 from pipeline import fetch as F
 from pipeline import items as I
+from pipeline import sources as S
 
 
 def page_html(rows, last=3):
@@ -67,33 +67,32 @@ class HandItemsTest(unittest.TestCase):
     def hand(self):
         return {
             "items": {100: {"n": "New Axe", "q": 3, "src": [{"t": "quest", "id": 900}]},
-                      200: {"n": "Known Staff", "src": [{"t": "quest", "id": 901}]},
-                      300: {"n": "Sourced", "src": [{"t": "drop", "id": 50}]}},
+                      200: {"src": [{"t": "quest", "id": 901}]},
+                      300: {"src": [{"t": "drop", "id": 50}]},
+                      400: {"src": [{"t": "drop", "id": 80}]}},
             "quests": {900: {"n": "Q1", "s": ["n", 60]}, 901: {"n": "Q2"}, 999: {"n": "Unused", "s": ["n", 70]}},
-            "npcs": {50: {"n": "Boss"}, 60: {"n": "Giver"}, 70: {"n": "Unused giver"}},
+            "npcs": {50: {"n": "Boss"}, 60: {"n": "Giver"}, 70: {"n": "Unused giver"}, 80: {"n": "Waiting"}},
         }
 
-    def test_merge_and_prune(self):
-        items = {200: {"n": "Known Staff", "q": 3}, 300: {"n": "Sourced", "src": [{"t": "quest", "id": 1}]}}
-        quests, npcs = {1: {"n": "Real"}}, {}
-        keep = B.merge_hand_items(items, quests, npcs, self.hand())
-        # missing in the sources: taken as it is
-        self.assertEqual(items[100]["n"], "New Axe")
+    def test_sources_and_prune(self):
+        items = {200: {"n": "Known Staff", "q": 3}, 300: {"n": "Sourced"}}
+        src = {200: [], 300: [{"t": "quest", "id": 1}]}
+        keep = S.hand_sources(items, src, self.hand()["items"])
+        # missing in the sources and complete: taken as it is
+        self.assertEqual(items[100], {"n": "New Axe", "q": 3})
+        self.assertEqual(src[100], [{"t": "quest", "id": 900}])
         # in the sources without a source: game values stay, the source is added
-        self.assertEqual(items[200], {"n": "Known Staff", "q": 3, "src": [{"t": "quest", "id": 901}]})
+        self.assertEqual(items[200], {"n": "Known Staff", "q": 3})
+        self.assertEqual(src[200], [{"t": "quest", "id": 901}])
         # in the sources with a source: the hand entry is dropped
-        self.assertEqual(items[300]["src"], [{"t": "quest", "id": 1}])
-        self.assertEqual(sorted(keep["items"]), [100, 200])
-        self.assertEqual(sorted(keep["quests"]), [900, 901])
-        # the giver of a kept hand quest stays, the boss of the dropped item and the unused giver go
-        self.assertEqual(sorted(keep["npcs"]), [60])
-        self.assertEqual(sorted(npcs), [60])
-        self.assertEqual(sorted(quests), [1, 900, 901])
-
-    def test_real_quest_wins(self):
-        items, quests = {}, {900: {"n": "Real"}}
-        B.merge_hand_items(items, quests, {}, self.hand())
-        self.assertEqual(quests[900], {"n": "Real"})
+        self.assertEqual(src[300], [{"t": "quest", "id": 1}])
+        # missing in the sources and only a source: waits in the file, adds nothing
+        self.assertNotIn(400, items)
+        self.assertEqual(sorted(keep), [100, 200, 400])
+        kept = S.hand_kept(keep, self.hand())
+        self.assertEqual(sorted(kept["quests"]), [900, 901])
+        # the giver of a kept hand quest stays, the boss of the dropped entry and the unused giver go
+        self.assertEqual(sorted(kept["npcs"]), [60, 80])
 
 
 if __name__ == "__main__":
