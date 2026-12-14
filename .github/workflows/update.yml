@@ -15,7 +15,6 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    # The first run of a new game build reads all of its hotfixes (about 1300 pages, 1 s apart).
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -37,24 +36,47 @@ jobs:
           path: .cache/wago
           key: wago-${{ steps.build.outputs.version }}
 
-      # Saved after every run, so the next run only reads the hotfixes that are new since then.
-      - name: Cache hotfixes
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      - name: Restore hotfixes
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .cache/hotfix
           key: hotfix-${{ steps.build.outputs.version }}-${{ github.run_id }}
           restore-keys: hotfix-${{ steps.build.outputs.version }}-
 
+      # The first reading of a new game build's hotfixes (about 1300 pages, 1 s apart) can take longer
+      # than one run: it stops after 35 minutes, keeps its rows and the next run goes on (exit code 75).
+      # Nothing is built or committed until all pages are read.
       - name: Build data
+        id: data
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BUILD: ${{ steps.build.outputs.version }}
-        run: python -m pipeline.build --build "$BUILD"
+          HOTFIX_TIME_BUDGET: "2100"
+        run: |
+          code=0
+          python -u -m pipeline.build --build "$BUILD" || code=$?
+          if [ "$code" = 75 ]; then
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          elif [ "$code" != 0 ]; then
+            exit "$code"
+          else
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Saved after every run, also a stopped one, so the next run only reads what is still missing.
+      - name: Save hotfixes
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .cache/hotfix
+          key: hotfix-${{ steps.build.outputs.version }}-${{ github.run_id }}
 
       - name: Validate data
+        if: steps.data.outputs.complete == 'true'
         run: python -m pipeline.validate
 
       - name: Commit changes
+        if: steps.data.outputs.complete == 'true'
         run: |
           if [ -n "$(git status --porcelain data overrides/items.json)" ]; then
             git config user.name "github-actions[bot]"

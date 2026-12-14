@@ -133,7 +133,7 @@ The build is deterministic: the same sources produce byte-identical files.
 
 ## Automation
 
-`.github/workflows/update.yml` runs daily: tests, build, validate, and only if `data/` or `overrides/items.json` changed it commits as `github-actions[bot]`. The hotfixes are kept in the Actions cache between runs.
+`.github/workflows/update.yml` runs daily: tests, build, validate, and only if `data/` or `overrides/items.json` changed it commits as `github-actions[bot]`. The hotfixes are kept in the Actions cache between runs. Reading all hotfixes of a new game build can take more than one run: with `HOTFIX_TIME_BUDGET` (seconds) the build stops in time, keeps the pages read so far and exits with code 75; the next run goes on, and nothing is built or committed before all pages are read.
 
 ## Known limits
 

@@ -1,6 +1,9 @@
 import html
 import json
+import shutil
+import tempfile
 import unittest
+from unittest import mock
 
 from pipeline import fetch as F
 from pipeline import items as I
@@ -43,6 +46,53 @@ class HotfixPageTest(unittest.TestCase):
         self.assertTrue(stop)
         self.assertEqual(top, 12)
         self.assertEqual(sorted(rows), ["enUS:1"])
+
+
+class FetchHotfixesTest(unittest.TestCase):
+    """Paging with a time budget: a stopped reading goes on where it stopped, partial rows are never used."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.patches = [mock.patch.object(F, "CACHE", self.tmp), mock.patch.object(F.time, "sleep", lambda s: None)]
+        for p in self.patches:
+            p.start()
+        # three pages, newest first: ids 6..1 for records 1..6
+        self.pages = {1: [row(6, 6), row(5, 5)], 2: [row(4, 4), row(3, 3)], 3: [row(2, 2), row(1, 1)]}
+        self.calls = []
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def fake_get(self, url, limit):
+        page = int(url.rsplit("page=", 1)[1])
+        self.calls.append(page)
+        return page_html(self.pages[page], last=3).encode("utf-8")
+
+    def test_budget_stops_and_resumes(self):
+        clock = iter([0, 0, 0, 100, 100, 100, 100, 100])
+        with mock.patch.object(F, "_get", self.fake_get), mock.patch.object(F.time, "monotonic", lambda: next(clock)):
+            with self.assertRaises(F.HotfixesIncomplete):
+                F.fetch_hotfixes("1.60.1.71427", budget=50)
+        self.assertEqual(self.calls, [1, 2])
+        with self.assertRaises(F.HotfixesIncomplete):
+            F.read_hotfixes("1.60.1.71427", "ItemSparse")
+        self.calls = []
+        with mock.patch.object(F, "_get", self.fake_get):
+            F.fetch_hotfixes("1.60.1.71427")
+        self.assertEqual(self.calls, [3])
+        self.assertEqual(sorted(F.read_hotfixes("1.60.1.71427", "ItemSparse")["enUS"]), [1, 2, 3, 4, 5, 6])
+
+    def test_later_run_reads_only_new_rows(self):
+        with mock.patch.object(F, "_get", self.fake_get):
+            F.fetch_hotfixes("1.60.1.71427")
+        self.pages = {1: [row(7, 7), row(6, 6)], 2: [row(5, 5), row(4, 4)], 3: [row(3, 3), row(2, 2)]}
+        self.calls = []
+        with mock.patch.object(F, "_get", self.fake_get):
+            F.fetch_hotfixes("1.60.1.71427")
+        self.assertEqual(self.calls, [1])
+        self.assertIn(7, F.read_hotfixes("1.60.1.71427", "ItemSparse")["enUS"])
 
 
 class ApplyHotfixTest(unittest.TestCase):

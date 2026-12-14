@@ -62,6 +62,7 @@ def load_overrides(name, kind=dict):
 
 
 HAND_SECTIONS = ("items", "quests", "npcs")
+INCOMPLETE = 75  # exit code: hotfixes not read completely yet, nothing built
 
 
 def load_hand_items():
@@ -99,7 +100,8 @@ def build(build_id=None, offline=False, out_dir=None):
             build_id = fetch.latest_wago_build()
     print("wago build", build_id)
     fetch.fetch_wago(build_id, offline=offline)
-    fetch.fetch_hotfixes(build_id, offline=offline)
+    budget = os.environ.get("HOTFIX_TIME_BUDGET")
+    fetch.fetch_hotfixes(build_id, offline=offline, budget=float(budget) if budget else None)
     q_dir, q_sha = fetch.fetch_questie(offline=offline)
     vm_path, vm_tag = fetch.fetch_vmangos(offline=offline)
 
@@ -195,7 +197,12 @@ def main(argv=None):
     ap.add_argument("--build", help="wago build version, e.g. 1.60.1.71346 (default: latest)")
     ap.add_argument("--offline", action="store_true", help="use cached sources only")
     args = ap.parse_args(argv)
-    build(args.build, args.offline)
+    try:
+        build(args.build, args.offline)
+    except fetch.HotfixesIncomplete as exc:
+        # Not an error: the hotfixes of a new game build take more than one run to read.
+        print(exc)
+        return INCOMPLETE
     return 0
 
 
