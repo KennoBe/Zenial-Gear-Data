@@ -15,9 +15,10 @@ def page_html(rows, last=3):
     return '<div id="app" data-page="%s"></div>' % html.escape(json.dumps(payload), quote=True)
 
 
-def row(rid, record, locale="enUS", table="ItemSparse", build=71427, status=1, data=None):
+def row(rid, record, locale="enUS", table="ItemSparse", build=71427, status=1, data=None, push=0, at="t1"):
     return {"id": rid, "record_id": record, "locale": locale, "table_name": table, "build": build,
-            "status": status, "data": data if data is not None else [record, "Name"]}
+            "status": status, "data": data if data is not None else [record, "Name"], "push_id": push,
+            "created_at": at, "region_id": 93}
 
 
 class HotfixPageTest(unittest.TestCase):
@@ -38,7 +39,24 @@ class HotfixPageTest(unittest.TestCase):
         self.assertFalse(stop)
         self.assertEqual(top, 9)
         self.assertEqual(sorted(rows), ["deDE:5", "enUS:1"])
-        self.assertEqual(rows["enUS:1"][0], 9)
+        self.assertEqual(rows["enUS:1"][1], 9)
+
+    def test_collect_newest_push_wins_over_row_id(self):
+        rows = {}
+        F.collect_hotfix_rows(rows, [row(3, 1, push=50, data=[1, "new"]), row(9, 1, push=40, data=[1, "old"])],
+                              "ItemSparse", 71427, 0)
+        self.assertEqual(rows["enUS:1"][3], [1, "new"])
+
+    def test_other_block_only_for_whole_pages_of_unused_locales(self):
+        self.assertEqual(F.other_block([row(2, 1, locale="esMX"), row(1, 2, locale="esMX")]), ("t1", "esMX", 93))
+        self.assertIsNone(F.other_block([row(2, 1, locale="esMX"), row(1, 2, locale="deDE")]))
+        self.assertIsNone(F.other_block([row(2, 1, locale="esMX"), row(1, 2, locale="esMX", at="t0")]))
+        self.assertIsNone(F.other_block([row(2, 1), row(1, 2)]))
+
+    def test_skip_block_finds_last_page_starting_in_the_block(self):
+        for end in range(1, 40):
+            first = lambda p: "x" if p <= end else "y"
+            self.assertEqual(F.skip_block(first, 1, 40, "x"), end)
 
     def test_collect_stops_at_known_rows(self):
         rows = {}
@@ -93,6 +111,33 @@ class FetchHotfixesTest(unittest.TestCase):
             F.fetch_hotfixes("1.60.1.71427")
         self.assertEqual(self.calls, [1])
         self.assertIn(7, F.read_hotfixes("1.60.1.71427", "ItemSparse")["enUS"])
+
+    def test_steps_over_imports_of_other_locales(self):
+        es = [row(100 - i, 50 + i, locale="esMX", at="t2") for i in range(2)]
+        self.pages = {p: es for p in range(1, 9)}
+        self.pages[9] = [row(80, 60, locale="esMX", at="t2"), row(10, 1, at="t1")]
+        self.pages[10] = [row(9, 2, at="t1"), row(8, 3, at="t1")]
+
+        def fake_get(url, limit):
+            page = int(url.rsplit("page=", 1)[1])
+            self.calls.append(page)
+            return page_html(self.pages[page], last=10).encode("utf-8")
+
+        with mock.patch.object(F, "_get", fake_get):
+            F.fetch_hotfixes("1.60.1.71427")
+        # page 1 read, probes 2, 3, 5, 9, 10 find the end of the esMX import, then pages 9 and 10 are read
+        self.assertEqual(self.calls, [1, 2, 3, 5, 9, 10, 9, 10])
+        self.assertEqual(sorted(F.read_hotfixes("1.60.1.71427", "ItemSparse")["enUS"]), [1, 2, 3])
+
+    def test_old_cache_format_is_read_again(self):
+        F._write(F.hotfix_path("1.60.1.71427", "ItemSparse"),
+                 json.dumps({"complete": True, "top": 6, "rows": {"enUS:1": [6, 1, [1, "x"]]}}).encode("utf-8"))
+        with self.assertRaises(F.HotfixesIncomplete):
+            F.read_hotfixes("1.60.1.71427", "ItemSparse")
+        with mock.patch.object(F, "_get", self.fake_get):
+            F.fetch_hotfixes("1.60.1.71427")
+        self.assertEqual(self.calls, [1, 2, 3])
+        self.assertEqual(sorted(F.read_hotfixes("1.60.1.71427", "ItemSparse")["enUS"]), [1, 2, 3, 4, 5, 6])
 
 
 class ApplyHotfixTest(unittest.TestCase):

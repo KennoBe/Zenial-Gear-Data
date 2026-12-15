@@ -15,7 +15,7 @@ This project is not affiliated with or endorsed by Blizzard Entertainment. World
 | Source | Used for | License |
 |---|---|---|
 | [wago.tools](https://wago.tools/db2) game tables (build of product `wowf`) | item budget, weapon damage, armor, spell effects, names (en/de), zones, maps, professions, factions | game data, fetched politely and cached per build |
-| [wago.tools hotfixes](https://wago.tools/hotfixes) (product `wowf`, table `ItemSparse`) | items that reach the game only as hotfixes (new items, changed values); they replace the rows of the game tables | game data, read 25 rows per page with 1 s between pages; after the first run of a build only the new rows |
+| [wago.tools hotfixes](https://wago.tools/hotfixes) (product `wowf`, table `ItemSparse`) | items that reach the game only as hotfixes (new items, changed values); they replace the rows of the game tables | game data, read 25 rows per page with 1 s between pages; imports of other locales than `enUS` and `deDE` are stepped over; the row of the latest push wins; after the first run of a build only the new rows |
 | [Questie/QuestieDB](https://github.com/Questie/QuestieDB) `data/Forever/*.lua` | Forever quests, NPC/object spawns and levels, vendor and drop hints | the Questie team allows copies under GPL-3.0 terms, see its [LICENSE.md](https://github.com/Questie/QuestieDB/blob/master/LICENSE.md) |
 | [vmangos/core](https://github.com/vmangos/core/releases/tag/db_latest) release `db_latest`, asset `db-sqlite-*.zip` | loot tables with chances, vendors, quest rewards, German NPC/quest names, Classic item templates for items missing in the game tables | GPL-2.0-or-later |
 
@@ -139,7 +139,6 @@ The build is deterministic: the same sources produce byte-identical files.
 
 - Items that are missing in the game tables, their hotfixes and the Classic item templates are only included when entered in `overrides/items.json`.
 - New quests (for example of new dungeons) are missing until Questie has them; their rewards need an entry in `overrides/items.json` to get a source.
-- wago.tools lists the hotfixes of `wowf` in English only: items that exist only as hotfixes have no German name.
 - NPCs that are spawned by scripts have no location.
 - Drop chances come from the Classic loot tables and may differ in Forever.
 - Robes use the chest armor factor (the game table has none for robes).

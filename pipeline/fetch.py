@@ -30,7 +30,7 @@ WAGO_HOTFIX_URL = "https://wago.tools/hotfixes?product={product}&search={search}
 HOTFIX_TABLES = ("ItemSparse",)
 HOTFIX_LOCALES = ("enUS", "deDE")
 MAX_HOTFIX_PAGE_BYTES = 4 * 1024 * 1024
-MAX_HOTFIX_PAGES = 4000
+MAX_HOTFIX_PAGES = 20000
 QUESTIE_REPO = "Questie/QuestieDB"
 QUESTIE_FILES = ["foreverItemDB.lua", "foreverNpcDB.lua", "foreverObjectDB.lua", "foreverQuestDB.lua"]
 VMANGOS_RELEASE_URL = "https://api.github.com/repos/vmangos/core/releases/tags/db_latest"
@@ -181,8 +181,17 @@ def parse_hotfix_page(text):
     return hf
 
 
+HOTFIX_STATE_VERSION = 2
+
+
+def _push(r):
+    p = r.get("push_id")
+    return p if isinstance(p, int) else 0
+
+
 def collect_hotfix_rows(rows, data, table, build_no, known_top):
-    """Add the rows of one page to `rows` ("locale:record" -> [id, status, data], newest kept).
+    """Add the rows of one page to `rows` ("locale:record" -> [push id, id, status, data]). The newest row of
+    a record is the one of the latest push (wago re-reads old pushes, so its row ids do not tell the order).
     Returns (stop, top): stop once a row is reached that an earlier complete run has seen."""
     top = 0
     for r in data:
@@ -198,24 +207,68 @@ def collect_hotfix_rows(rows, data, table, build_no, known_top):
             continue
         key = "%s:%d" % (r["locale"], r["record_id"])
         old = rows.get(key)
-        if old is None or old[0] < rid:
-            rows[key] = [rid, r.get("status"), r.get("data")]
+        if old is None or (old[0], old[1]) < (_push(r), rid):
+            rows[key] = [_push(r), rid, r.get("status"), r.get("data")]
     return False, top
 
 
+def _block(r):
+    """The import a row belongs to. wago lists one import after the other, each of a single locale."""
+    return (r.get("created_at"), r.get("locale"), r.get("region_id"))
+
+
+def other_block(data):
+    """The import key if the whole page belongs to one import of a locale that is not used, else None."""
+    rows = [r for r in data if isinstance(r, dict)]
+    if not rows:
+        return None
+    key = _block(rows[0])
+    if key[1] in HOTFIX_LOCALES or _block(rows[-1]) != key:
+        return None
+    return key
+
+
+def skip_block(get_first, page, last, key):
+    """The last page from `page` on whose first row still belongs to import `key` (pages in between are wholly
+    inside it and need no reading). Steps forward 1, 2, 4 ... pages, then halves the gap.
+    Rows added meanwhile only move rows to later pages, so no used row is skipped."""
+    lo, step, hi = page, 1, None
+    while lo < last:
+        probe = min(page + step, last)
+        if get_first(probe) == key:
+            lo = probe
+            step *= 2
+        else:
+            hi = probe
+            break
+    if hi is None:
+        return lo
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if get_first(mid) == key:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
 def fetch_hotfixes(build, offline=False, budget=None):
-    """Cache the hotfix rows of `build` for HOTFIX_TABLES from wago.tools (newest first, 25 per page,
-    1 s between requests). A later run only reads up to the newest row the last complete run has seen.
-    With `budget` (seconds) the first reading stops in time, keeps what it has and raises HotfixesIncomplete;
-    the next run goes on from that page (rows added meanwhile only push older rows back, so none are missed)."""
+    """Cache the hotfix rows of `build` for HOTFIX_TABLES from wago.tools (newest import first, 25 per page,
+    1 s between requests). Imports of other locales are stepped over. A later run only reads up to the newest
+    row the last complete run has seen. With `budget` (seconds) the first reading stops in time, keeps what it
+    has and raises HotfixesIncomplete; the next run goes on from that page (rows added meanwhile only push older
+    rows back, so none are missed)."""
     build_no = int(build.rsplit(".", 1)[1])
     started = time.monotonic()
     for table in HOTFIX_TABLES:
         path = hotfix_path(build, table)
-        state = {"complete": False, "top": 0, "rows": {}}
+        fresh = {"v": HOTFIX_STATE_VERSION, "complete": False, "top": 0, "rows": {}}
+        state = fresh
         if os.path.exists(path):
             with open(path, "r", encoding="utf-8") as fh:
                 state = json.load(fh)
+            if state.get("v") != HOTFIX_STATE_VERSION:
+                state = fresh
         if offline:
             if not os.path.exists(path):
                 print("offline: no hotfixes cached for", build, table)
@@ -227,34 +280,49 @@ def fetch_hotfixes(build, offline=False, budget=None):
         rows, top = state.get("rows") or {}, state.get("top") or 0
         search = urllib.parse.quote("%d %s" % (build_no, table.lower()))
         page = 1 if complete else max(1, int(state.get("page") or 1))
+        fetched = 0
 
         def save(done, next_page=None):
-            data = {"complete": done, "top": top, "rows": rows}
+            data = {"v": HOTFIX_STATE_VERSION, "complete": done, "top": top, "rows": rows}
             if not done:
                 data["page"] = next_page
             _write(path, json.dumps(data, separators=(",", ":")).encode("utf-8"))
 
+        def get(p):
+            nonlocal fetched
+            if p > MAX_HOTFIX_PAGES:
+                raise FetchError("too many hotfix pages for " + table)
+            if fetched:
+                time.sleep(1.0)
+            fetched += 1
+            url = WAGO_HOTFIX_URL.format(product=WAGO_PRODUCT, search=search, page=p)
+            return parse_hotfix_page(_get(url, MAX_HOTFIX_PAGE_BYTES).decode("utf-8"))
+
+        def get_first(p):
+            data = [r for r in get(p)["data"] if isinstance(r, dict)]
+            return _block(data[0]) if data else None
+
+        report = 100
         while True:
             if budget is not None and time.monotonic() - started > budget:
                 save(False, page)
                 raise HotfixesIncomplete("hotfixes of %s %s: stopped at page %d, rows so far: %d"
                                          % (build, table, page, len(rows)))
-            url = WAGO_HOTFIX_URL.format(product=WAGO_PRODUCT, search=search, page=page)
-            hf = parse_hotfix_page(_get(url, MAX_HOTFIX_PAGE_BYTES).decode("utf-8"))
+            hf = get(page)
             stop, page_top = collect_hotfix_rows(rows, hf["data"], table, build_no, known_top)
             top = max(top, page_top)
             last = hf.get("last_page")
             if stop or not hf["data"] or not isinstance(last, int) or page >= last:
                 break
-            page += 1
-            if page > MAX_HOTFIX_PAGES:
-                raise FetchError("too many hotfix pages for " + table)
-            if page % 100 == 0:
-                print("hotfixes", table, "page", page, "of", last, flush=True)
+            key = other_block(hf["data"])
+            nxt = skip_block(get_first, page, last, key) if key else page
+            page = nxt if nxt > page else page + 1
+            if fetched >= report:
+                report = fetched + 100
+                print("hotfixes", table, "page", page, "of", last, "requests", fetched, flush=True)
                 if not complete:
                     save(False, page)
-            time.sleep(1.0)
-        print("hotfixes", table, "pages read:", page, "rows kept:", len(rows), flush=True)
+        print("hotfixes", table, "pages up to:", page, "requests:", fetched, "rows kept:", len(rows), flush=True)
         save(True)
 
 
@@ -266,10 +334,10 @@ def read_hotfixes(build, table):
         return out
     with open(path, "r", encoding="utf-8") as fh:
         state = json.load(fh)
-    if not state.get("complete"):
+    if state.get("v") != HOTFIX_STATE_VERSION or not state.get("complete"):
         raise HotfixesIncomplete("hotfixes of %s %s are not complete yet" % (build, table))
     rows = state.get("rows") or {}
-    for key, (rid, status, data) in rows.items():
+    for key, (_push_id, _rid, status, data) in rows.items():
         locale, _, record = key.partition(":")
         if locale in out and status == 1 and isinstance(data, list):
             out[locale][int(record)] = data
