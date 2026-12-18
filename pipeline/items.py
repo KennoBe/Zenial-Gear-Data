@@ -178,6 +178,8 @@ class Tables:
                 self.spell_effects[_i(r["SpellID"])].append(r)
         for rows in self.spell_effects.values():
             rows.sort(key=lambda r: _i(r["EffectIndex"]))
+        self.spell_name = {_i(r["ID"]): r["Name_lang"] for r in rd("SpellName")}
+        self.spell_name_de = {_i(r["ID"]): r["Name_lang"] for r in rd("SpellName", "deDE")}
         self.spell_en = {_i(r["ID"]): r["Description_lang"] for r in rd("Spell")}
         self.spell_de = {_i(r["ID"]): r["Description_lang"] for r in rd("Spell", "deDE")}
         looks = {_i(r["ID"]): _i(r["DefaultIconFileDataID"]) for r in rd("ItemAppearance")}

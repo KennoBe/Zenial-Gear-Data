@@ -1,0 +1,195 @@
+"""Recipes: the crafting spells of the professions, the recipe items that teach them and the trainers.
+
+Everything here works on plain tables (dicts and lists), so it can be tested without the real data.
+
+Which crafting spells are listed is the rule of the addon generator `_dev/tools/community_craft_data.py` in the wow
+repository (docstring "A crafting spell of SkillLineAbility is kept (learnable) when all of these hold"); keep both
+the same. The rule: TrivialSkillLineRankHigh > 0, a SpellName that is no placeholder (BAD_NAME below is a copy of the
+addon's), and the spell is an enchantment (effects 53, 54, 92) or creates (effect 24) an item that exists in ItemSparse
+(with a name that is no placeholder; here the hotfix rows count, too) or in Item. Difference: the generator reads
+ItemSparse without hotfix rows. Recipe items are class 9 according to Item and need a name from ItemSparse.
+"""
+import collections
+import re
+
+from .items import _i
+
+# Alchemy, Blacksmithing, Enchanting, Engineering, Leatherworking, Tailoring, Cooking, First Aid, Fishing
+PROFESSIONS = (171, 164, 333, 202, 165, 197, 185, 129, 356)
+
+EFFECT_CREATE_ITEM = 24
+EFFECT_LEARN_SPELL = 36
+ENCHANT_EFFECTS = (53, 54, 92)  # enchant item, enchant item (temporary), enchant held item
+RECIPE_CLASS = 9
+TRIGGER_LEARN_RECIPE = 6    # ItemEffect.TriggerType of a recipe item
+MAX_TEACHERS = 4
+# placeholder names, a copy of BAD_NAME in _dev/tools/community_craft_data.py (wow repository)
+BAD_NAME = re.compile(
+    r"\b(?:old|unused|deprecated|test|testing|debug|placeholder|dnd|dnt|nyi|ph)\b|\(old\)|\(not used\)|\[(?:ph|dnd|dnt|tmp)\]"
+    r"|^zz|^monster\s*-|^template\b|do not use",
+    re.I,
+)
+
+
+def good(name):
+    return bool(name) and not BAD_NAME.search(name)
+
+
+def profession_abilities(rows):
+    """SkillLineAbility rows -> {spell: {"sk", "lv", "hi", "auto"}} for the professions. The first row in file
+    order wins (like the addon generator); `hi` is TrivialSkillLineRankHigh, `auto` is true if the spell is not
+    learned from a trainer or a recipe item (AcquireMethod other than 0)."""
+    out = {}
+    for r in rows:
+        sk = _i(r["SkillLine"])
+        spell = _i(r["Spell"])
+        if sk not in PROFESSIONS or spell in out:
+            continue
+        out[spell] = {"sk": sk, "lv": _i(r["MinSkillLineRank"]), "hi": _i(r["TrivialSkillLineRankHigh"]),
+                      "auto": _i(r["AcquireMethod"]) != 0}
+    return out
+
+
+def teaches_map(spell_effects):
+    """Learn spell -> the spell it teaches (effect 36)."""
+    out = {}
+    for spell, effects in spell_effects.items():
+        for e in effects:
+            if _i(e["Effect"]) == EFFECT_LEARN_SPELL and _i(e["EffectTriggerSpell"]):
+                out[spell] = _i(e["EffectTriggerSpell"])
+    return out
+
+
+def _item_ok(tables, item):
+    """The item exists: in ItemSparse with a name that is no placeholder, or in Item."""
+    sp = tables.sparse.get(item)
+    if sp is not None:
+        return good(sp["Display_lang"])
+    return item in tables.item
+
+
+def _result(tables, spell):
+    """(created item id or 0, is an enchantment) of a crafting spell; the item is the one of the lowest effect index."""
+    item, enchant = 0, False
+    for e in tables.spell_effects.get(spell, ()):
+        eff = _i(e["Effect"])
+        if eff in ENCHANT_EFFECTS:
+            enchant = True
+        elif eff == EFFECT_CREATE_ITEM and not item and _item_ok(tables, _i(e["EffectItemType"])):
+            item = _i(e["EffectItemType"])
+    return (0, True) if enchant else (item, False)
+
+
+def crafting_spells(tables, abilities, spell_names, spell_names_de, learn_level=None):
+    """Spell id -> {"n", "de", "sk", "it", "lv", "auto"} for the crafting spells of the professions that the
+    addon lists: thresholds set, a name that is no placeholder, and an enchantment or a created item.
+    `it` is 0 for enchantments; `lv` is the skill level it can be learned at (vmangos trainers and recipe items
+    first, then the game table if it says more than 1; 0 = unknown)."""
+    learn_level = learn_level or {}
+    out = {}
+    for spell, ab in abilities.items():
+        name = (spell_names.get(spell) or "").strip()
+        if ab["hi"] <= 0 or not good(name):
+            continue
+        item, enchant = _result(tables, spell)
+        if not item and not enchant:
+            continue
+        rec = {"n": name, "sk": ab["sk"], "it": item,
+               "lv": learn_level.get(spell) or (ab["lv"] if ab["lv"] > 1 else 0), "auto": ab["auto"]}
+        de = (spell_names_de.get(spell) or "").strip()
+        if de and de != name:
+            rec["de"] = de
+        out[spell] = rec
+    return out
+
+
+def recipe_items(tables, abilities, teaches, vm_rows=None):
+    """Recipe item id -> {"sp": crafting spell, "sk", "rk"}: items of class 9 (Item) that have a name in ItemSparse
+    that is no placeholder and teach a crafting spell of the professions (ItemEffect trigger 6 -> learn spell ->
+    spell; for items without such an effect the vmangos item template spells)."""
+    vm_rows = vm_rows or {}
+    out = {}
+    for iid, it in tables.item.items():
+        sp = tables.sparse.get(iid)
+        if sp is None or _i(it["ClassID"]) != RECIPE_CLASS or not good((sp["Display_lang"] or "").strip()):
+            continue
+        learn = [_i(e["SpellID"]) for e in tables.item_effects.get(iid, ()) if _i(e["TriggerType"]) == TRIGGER_LEARN_RECIPE]
+        if not learn:
+            v = vm_rows.get(iid)
+            if v is not None:
+                learn = [s for s in (v["spellid_1"], v["spellid_2"]) if s]
+        target = None
+        for s in learn:
+            for cand in (teaches.get(s), s):
+                if cand in abilities:
+                    target = cand
+                    break
+            if target:
+                break
+        if target is None:
+            continue
+        rk = _i(sp["RequiredSkillRank"])
+        if not rk and iid in vm_rows:
+            rk = vm_rows[iid]["required_skill_rank"] or 0
+        rec = {"sp": target, "sk": abilities[target]["sk"]}
+        if rk > 0:
+            rec["rk"] = rk
+        out[iid] = rec
+    return out
+
+
+def pick_teachers(candidates, rec_of, limit=MAX_TEACHERS):
+    """Up to `limit` NPC ids per faction side, those with a known place first (the same choice as for vendors).
+    `rec_of(nid)` returns the npc record or None."""
+    groups = collections.defaultdict(list)
+    for nid in candidates:
+        rec = rec_of(nid)
+        if rec is None or "[UNUSED]" in rec["n"]:
+            continue
+        located = 1 if ("x" in rec or "i" in rec) else 0
+        groups[rec.get("f", "")].append((-located, nid))
+    out = []
+    for f in sorted(groups):
+        out.extend(nid for _, nid in sorted(groups[f])[:limit])
+    return out
+
+
+def assemble(spells, ritems, ritem_src, teachers, ritem_tables):
+    """Build the recipes and ritems sections. Every crafting spell of `spells` is a recipe, with or without
+    trainers and recipe items.
+    spells: crafting_spells, ritems: recipe_items, ritem_src: item id -> src list,
+    teachers: spell -> npc ids, ritem_tables: item id -> {"n","de","q","ic"} (items missing there are left out).
+    Returns (recipes, ritems out)."""
+    by_spell = collections.defaultdict(list)
+    for iid, r in ritems.items():
+        if iid in ritem_tables:
+            by_spell[r["sp"]].append(iid)
+    recipes, out_items = {}, {}
+    for spell, rec in spells.items():
+        ids = sorted(by_spell.get(spell, ()))
+        tr = teachers.get(spell, [])
+        out = {"n": rec["n"]}
+        if "de" in rec:
+            out["de"] = rec["de"]
+        out["sk"] = rec["sk"]
+        if rec["it"]:
+            out["it"] = rec["it"]
+        if rec["lv"] > 0:
+            out["lv"] = rec["lv"]
+        if rec["auto"]:
+            out["au"] = 1
+        if ids:
+            out["ri"] = ids
+        if tr:
+            out["tr"] = tr
+        recipes[spell] = out
+        for iid in ids:
+            r = dict(ritem_tables[iid])
+            r["sk"] = ritems[iid]["sk"]
+            if "rk" in ritems[iid]:
+                r["rk"] = ritems[iid]["rk"]
+            r["sp"] = spell
+            if ritem_src.get(iid):
+                r["src"] = ritem_src[iid]
+            out_items[iid] = r
+    return recipes, out_items

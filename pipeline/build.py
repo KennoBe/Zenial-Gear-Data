@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-from . import fetch, items as itemlib, sources
+from . import fetch, items as itemlib, recipes as recipelib, sources
 
 SCHEMA = 1
 ROOT = fetch.ROOT
@@ -14,6 +14,8 @@ KEY_ORDER = {
     "npcs": ("n", "de", "lo", "hi", "r", "z", "m", "x", "y", "i", "f"),
     "objects": ("n", "de", "z", "m", "x", "y", "i"),
     "quests": ("n", "de", "l", "rl", "f", "cl", "s", "z"),
+    "recipes": ("n", "de", "sk", "it", "lv", "au", "ri", "tr"),
+    "ritems": ("n", "de", "q", "ic", "sk", "rk", "sp", "src"),
     "items": ("n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "e", "src"),
 }
 SRC_ORDER = ("t", "id", "p", "n", "de", "sk", "lv", "sp", "lo", "hi", "rank", "f")
@@ -47,6 +49,34 @@ def render(game, classes, sections):
     lines.append(",\n".join(parts))
     lines.append("}\n")
     return "\n".join(lines)
+
+
+def load_previous(out_dir):
+    """The gear.json of the last build in `out_dir` (a source for German names), or {} if there is none."""
+    path = os.path.join(out_dir, "gear.json")
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def carry_german(new, old):
+    """wago has no German hotfix rows for some game builds, so a name changed or added by hotfix would lose its
+    German text. Take it from the previous build (`old`) where the English name is still the same.
+    Both map id -> record (string or int ids). Returns the number of names taken over."""
+    taken = 0
+    for key, rec in new.items():
+        if "de" in rec:
+            continue
+        prev = old.get(str(key))
+        if prev and prev.get("de") and prev.get("n") == rec.get("n"):
+            rec["de"] = prev["de"]
+            taken += 1
+    return taken
 
 
 def load_overrides(name, kind=dict):
@@ -102,6 +132,7 @@ def build(build_id=None, offline=False, out_dir=None):
     fetch.fetch_wago(build_id, offline=offline)
     budget = os.environ.get("HOTFIX_TIME_BUDGET")
     fetch.fetch_hotfixes(build_id, offline=offline, budget=float(budget) if budget else None)
+    previous = load_previous(out_dir)
     q_dir, q_sha = fetch.fetch_questie(offline=offline)
     vm_path, vm_tag = fetch.fetch_vmangos(offline=offline)
 
@@ -123,21 +154,43 @@ def build(build_id=None, offline=False, out_dir=None):
         print("items:", len(items), "of which estimated:", len(estimated))
         questie = sources.Questie(q_dir)
         vm = sources.VM(conn)
+        abilities = recipelib.profession_abilities(fetch.read_csv(build_id, "SkillLineAbility"))
+        teaches = recipelib.teaches_map(tables.spell_effects)
+        spells = recipelib.crafting_spells(tables, abilities, tables.spell_name, tables.spell_name_de, vm.learn_level)
+        ritems = recipelib.recipe_items(tables, abilities, teaches, vm_rows)
+        ritems = {i: r for i, r in ritems.items() if r["sp"] in spells and i not in items}
+        teachers = {}
         src, npcs, objs, quests, zones, instances, factions, skills, hand = sources.gather(
-            tables, items, questie, vm, vm_rows, load_overrides("sources"), load_overrides("npcs"), load_hand_items())
+            tables, items, questie, vm, vm_rows, load_overrides("sources"), load_overrides("npcs"), load_hand_items(),
+            extra_items=ritems, trainers={s: vm.trainers[s] for s in spells if s in vm.trainers}, teachers=teachers,
+            extra_skills=recipelib.PROFESSIONS)
     finally:
         conn.close()
 
     for iid, lst in src.items():
-        if lst:
+        if lst and iid in items:
             items[iid]["src"] = lst
+    ritem_tables = {}
+    for iid in ritems:
+        sp, de = tables.sparse[iid], (tables.sparse_de.get(iid) or {}).get("Display_lang")
+        rec = {"n": sp["Display_lang"].strip(), "q": itemlib._i(sp["OverallQualityID"])}
+        if de and de.strip() != rec["n"]:
+            rec["de"] = de.strip()
+        icon = itemlib.icon_of(tables, iid)
+        if icon:
+            rec["ic"] = icon
+        ritem_tables[iid] = rec
+    recipes, out_ritems = recipelib.assemble(spells, ritems, src, teachers, ritem_tables)
     write_hand_items(hand)
     print("hotfixed items:", len(tables.hotfixed), "hand items:", len(hand["items"]))
     # Changes only when the hotfix rows in use change, so an unchanged day creates no commit.
     hotfix_version = hashlib.sha256(dumps([[i, tables.sparse[i]] for i in tables.hotfixed]).encode("utf-8")).hexdigest()[:16]
+    taken = (carry_german(items, previous.get("items") or {}) + carry_german(recipes, previous.get("recipes") or {})
+             + carry_german(out_ritems, previous.get("ritems") or {}))
+    print("German names taken over from the previous build:", taken)
     sets = itemlib.build_sets(tables, items)
     out_items = {i: ordered(rec, KEY_ORDER["items"]) for i, rec in items.items()}
-    for rec in out_items.values():
+    for rec in list(out_items.values()) + list(out_ritems.values()):
         if "src" in rec:
             rec["src"] = [ordered(s, SRC_ORDER) for s in rec["src"]]
     sections = [
@@ -147,6 +200,8 @@ def build(build_id=None, offline=False, out_dir=None):
         ("zones", zones), ("instances", instances), ("factions", factions), ("skills", skills),
         ("sets", {k: ordered(v, ("n", "de", "items")) for k, v in sets.items()}),
         ("items", out_items),
+        ("recipes", {k: ordered(v, KEY_ORDER["recipes"]) for k, v in recipes.items()}),
+        ("ritems", {k: ordered(v, KEY_ORDER["ritems"]) for k, v in out_ritems.items()}),
     ]
     text = render(build_id, load_classes(), sections)
     data = text.encode("utf-8")
@@ -165,6 +220,8 @@ def build(build_id=None, offline=False, out_dir=None):
         "q2to5WithoutSource": sum(1 for i in q25 if not items[i].get("src")),
         "npcs": len(npcs), "objects": len(objs), "quests": len(quests), "sets": len(sets),
         "hotfixed": len(tables.hotfixed), "byHand": len(hand["items"]),
+        "recipes": len(recipes), "ritems": len(out_ritems),
+        "withGerman": sum(1 for r in items.values() if r.get("de")),
     }
     sha = hashlib.sha256(data).hexdigest()
     manifest = {

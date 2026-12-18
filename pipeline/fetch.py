@@ -62,6 +62,7 @@ WAGO_TABLES = {
     "ItemEffect": ["enUS"],
     "SpellEffect": ["enUS"],
     "Spell": ["enUS", "deDE"],
+    "SpellName": ["enUS", "deDE"],
     "SpellAuraOptions": ["enUS"],
     "SpellMisc": ["enUS"],
     "SpellDuration": ["enUS"],

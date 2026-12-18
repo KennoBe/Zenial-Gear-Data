@@ -4,6 +4,7 @@ import os
 
 from . import fetch, luatable
 from .items import _f, _i
+from .recipes import pick_teachers
 
 FINAL_PATCH = 10
 MAX_DROPS = 8
@@ -74,7 +75,7 @@ class VM:
         self.c = conn
         valid = "patch_min <= %d AND patch_max >= %d" % (FINAL_PATCH, FINAL_PATCH)
         self.creature_tpl = {}
-        for r in conn.execute("SELECT entry, name, level_min, level_max, rank, loot_id, vendor_id FROM creature_template "
+        for r in conn.execute("SELECT entry, name, level_min, level_max, rank, loot_id, vendor_id, trainer_id FROM creature_template "
                               "WHERE patch <= %d ORDER BY entry, patch" % FINAL_PATCH):
             self.creature_tpl[r["entry"]] = r
         self.object_tpl = {}
@@ -97,7 +98,9 @@ class VM:
         self.vendor_tpl = collections.defaultdict(set)
         for r in conn.execute("SELECT entry, item FROM npc_vendor_template"):
             self.vendor_tpl[r["entry"]].add(r["item"])
-        self.learn_level = self._learn_levels(conn)
+        teaches = self._teaches(conn)
+        self.learn_level = self._learn_levels(conn, teaches)
+        self.trainers = self._trainers(conn, teaches)
         self.quests = {}
         for r in conn.execute("SELECT * FROM quest_template WHERE patch <= %d ORDER BY entry, patch" % FINAL_PATCH):
             self.quests[r["entry"]] = r
@@ -113,13 +116,35 @@ class VM:
             "SELECT entry, Title_loc3 FROM locales_quest") if r["Title_loc3"]}
 
     @staticmethod
-    def _learn_levels(conn):
-        """Spell -> lowest profession skill it can be learned at, from trainers and recipe items (both hold a spell that teaches it)."""
+    def _teaches(conn):
+        """Learn spell -> the spell it teaches (effect 36)."""
         teaches = {}
         for r in conn.execute("SELECT * FROM spell_template ORDER BY entry, build"):
             for n in "123":
                 if r["effect" + n] == 36 and r["effectTriggerSpell" + n]:
                     teaches[r["entry"]] = r["effectTriggerSpell" + n]
+        return teaches
+
+    def _trainers(self, conn, teaches):
+        """Spell -> set of trainer NPC ids: npc_trainer by NPC entry, npc_trainer_template through
+        creature_template.trainer_id. A trainer that teaches a learn spell also teaches the spell behind it."""
+        by_template = collections.defaultdict(set)
+        for nid, r in self.creature_tpl.items():
+            if r["trainer_id"]:
+                by_template[r["trainer_id"]].add(nid)
+        out = collections.defaultdict(set)
+        final = "build_min <= 5875 AND build_max >= 5875"
+        for table, npcs_of in (("npc_trainer", lambda e: {e}), ("npc_trainer_template", lambda e: by_template.get(e, ()))):
+            for r in conn.execute("SELECT entry, spell FROM %s WHERE %s" % (table, final)):
+                for spell in {r["spell"], teaches.get(r["spell"])} - {None}:
+                    out[spell].update(npcs_of(r["entry"]))
+        return out
+
+    @staticmethod
+    def _learn_levels(conn, teaches=None):
+        """Spell -> lowest profession skill it can be learned at, from trainers and recipe items (both hold a spell that teaches it)."""
+        if teaches is None:
+            teaches = VM._teaches(conn)
         levels = {}
 
         def note(spell, level):
@@ -446,13 +471,17 @@ def hand_kept(keep, hand):
             "npcs": {k: v for k, v in hand["npcs"].items() if k in npcs}}
 
 
-def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places=None, hand=None):
-    """Return (src per item id, npcs, objects, quests, zones, instances, factions, skills, kept hand entries)."""
+def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places=None, hand=None,
+           extra_items=None, trainers=None, teachers=None, extra_skills=()):
+    """`extra_items` are further item ids (recipe items) that get sources, too; `trainers` (spell -> npc ids)
+    is narrowed to the teachers to show and written to `teachers` (spell -> npc ids); `extra_skills` are skill
+    lines to put into the skills table. The sources of `items` do not depend on these.
+    Return (src per item id, npcs, objects, quests, zones, instances, factions, skills, kept hand entries)."""
     g = Gatherer(tables, questie, vm, npc_places)
     hand = hand or {"items": {}, "quests": {}, "npcs": {}}
     vm_items = vm_items or {}
     overrides = overrides or {}
-    wanted = set(items)
+    wanted = set(items) | set(extra_items or ())
     src = {i: [] for i in wanted}
 
     # ---- quests
@@ -623,7 +652,7 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
             rank, fac, rep = _i(sp["RequiredPVPRank"]), _i(sp["MinFactionID"]), _i(sp["MinReputation"])
         else:
             rank = fac = rep = 0
-        v = vm_items.get(iid) if items[iid].get("e") else None
+        v = vm_items.get(iid) if (items.get(iid) or {}).get("e") else None
         if v is not None:
             rank, fac, rep = v["required_honor_rank"], v["required_reputation_faction"], v["required_reputation_rank"]
         if fac and rep and fac in g.factions:
@@ -631,6 +660,12 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
             g.used_factions.add(fac)
         if rank:
             src[iid].append({"t": "pvp", "rank": rank})
+
+    # ---- trainers (npc ids are put into the npc table below)
+    for spell, nids in sorted((trainers or {}).items()):
+        picked = pick_teachers(nids, g.npc)
+        if picked and teachers is not None:
+            teachers[spell] = picked
 
     # ---- hand maintained additions
     for key, extra in overrides.items():
@@ -684,6 +719,9 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
                     objs[s["id"]] = rec
             elif s["t"] == "quest":
                 pending_q.add(s["id"])
+    for lst in (teachers or {}).values():
+        for nid in lst:
+            npcs[nid] = npc_rec(nid)
     for qid in sorted(pending_q):
         rec = g.quest(qid) or g.hand_entity(hand["quests"].get(qid), quest=True)
         if rec is None:
@@ -715,6 +753,7 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
         instances[mid] = entry
     factions = {f: {"n": g.factions[f]["Name_lang"], "de": g.factions_de.get(f) or g.factions[f]["Name_lang"]}
                 for f in sorted(g.used_factions)}
+    g.used_skills.update(s for s in extra_skills if s in g.skill_names)
     skills = {s: {"n": g.skill_names[s]["DisplayName_lang"], "de": g.skill_de.get(s) or g.skill_names[s]["DisplayName_lang"]}
               for s in sorted(g.used_skills)}
     return src, npcs, objs, quests, zones, instances, factions, skills, hand_kept(keep, hand)

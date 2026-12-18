@@ -14,10 +14,10 @@ This project is not affiliated with or endorsed by Blizzard Entertainment. World
 
 | Source | Used for | License |
 |---|---|---|
-| [wago.tools](https://wago.tools/db2) game tables (build of product `wowf`) | item budget, weapon damage, armor, spell effects, names (en/de), zones, maps, professions, factions | game data, fetched politely and cached per build |
+| [wago.tools](https://wago.tools/db2) game tables (build of product `wowf`) | item budget, weapon damage, armor, spell effects, recipes and spell names (en/de), names (en/de), zones, maps, professions, factions | game data, fetched politely and cached per build |
 | [wago.tools hotfixes](https://wago.tools/hotfixes) (product `wowf`, table `ItemSparse`) | items that reach the game only as hotfixes (new items, changed values); they replace the rows of the game tables | game data, read 25 rows per page with 1 s between pages; imports of other locales than `enUS` and `deDE` are stepped over; the row of the latest push wins; after the first run of a build only the new rows |
 | [Questie/QuestieDB](https://github.com/Questie/QuestieDB) `data/Forever/*.lua` | Forever quests, NPC/object spawns and levels, vendor and drop hints | the Questie team allows copies under GPL-3.0 terms, see its [LICENSE.md](https://github.com/Questie/QuestieDB/blob/master/LICENSE.md) |
-| [vmangos/core](https://github.com/vmangos/core/releases/tag/db_latest) release `db_latest`, asset `db-sqlite-*.zip` | loot tables with chances, vendors, quest rewards, German NPC/quest names, Classic item templates for items missing in the game tables | GPL-2.0-or-later |
+| [vmangos/core](https://github.com/vmangos/core/releases/tag/db_latest) release `db_latest`, asset `db-sqlite-*.zip` | loot tables with chances, vendors, trainers, quest rewards, German NPC/quest names, Classic item templates for items missing in the game tables | GPL-2.0-or-later |
 
 This repository is licensed under GPL-3.0 (see `LICENSE`).
 
@@ -31,7 +31,8 @@ Downloaded files are treated as untrusted data: they are cached in `.cache/`, ne
 {"schema":1,"game":"1.60.1.71346",
 "classes":{"WARRIOR":{...}},
 "npcs":{"<id>":{...}}, "objects":{...}, "quests":{...}, "zones":{...}, "instances":{...},
-"factions":{...}, "skills":{...}, "sets":{...}, "items":{"<id>":{...}}}
+"factions":{...}, "skills":{...}, "sets":{...}, "items":{"<id>":{...}},
+"recipes":{"<spell id>":{...}}, "ritems":{"<item id>":{...}}}
 ```
 
 Only referenced npcs, objects, quests, zones, instances, factions, skills and sets are written. German texts (`de`) are left out when missing; fall back to the English `n`.
@@ -97,9 +98,43 @@ What each class can wear and the stat weights of its builds, see [weights/README
 - quest: `n, de, l` level, `rl` required level, `f` ("A"/"H" from the classic race bits), `cl` class mask, `s` starter `["n"|"o"|"i", id]` (npc, object, item), `z`.
 - `zones`: `{n, de, m?}`, `instances`: `{n, de, raid?}`, `factions` and `skills`: `{n, de}`, `sets`: `{n, de, items}`.
 
+### recipes and ritems
+
+Crafting recipes of the professions Alchemy (171), Blacksmithing (164), Enchanting (333), Engineering (202), Leatherworking (165), Tailoring (197), Cooking (185), First Aid (129) and Fishing (356). They are separate from `items`: recipe items are item class 9 and never appear in `items`. The schema stays 1; both sections only add to the file.
+
+`recipes` is keyed by the id of the crafting spell:
+
+| key | meaning |
+|---|---|
+| `n`, `de` | spell name (English, German); `de` only if it differs |
+| `sk` | profession, a key of `skills` |
+| `it` | item the spell makes (item id, any item class); missing for enchantments |
+| `lv` | skill level it can be learned at (trainers and recipe items first, then the game table if it says more than 1); missing if unknown |
+| `au` | `1` if the profession teaches it automatically (SkillLineAbility AcquireMethod other than 0), shown as "learned with the profession"; such a recipe usually has no `tr` and no `ri` |
+| `ri` | recipe items that teach it (keys of `ritems`, sorted) |
+| `tr` | trainer NPCs (keys of `npcs`, with place), at most 4 per faction side, those with a known place first |
+
+`ritems` is keyed by the item id of the recipe item:
+
+| key | meaning |
+|---|---|
+| `n`, `de` | name (English, German) |
+| `q` | quality 0-5 |
+| `ic` | icon file id |
+| `sk` | profession, a key of `skills` |
+| `rk` | skill level the item requires; missing if none |
+| `sp` | the crafting spell it teaches, a key of `recipes` |
+| `src` | where to get it, same objects and order as for items |
+
+A crafting spell is listed by the rule of the addon generator `_dev/tools/community_craft_data.py` in the `wow` repository (both are kept the same; each notes this in its comment): TrivialSkillLineRankHigh is above 0, SpellName is no placeholder, and the spell is an enchantment (spell effects 53, 54, 92) or creates (effect 24) an item that exists in ItemSparse (hotfix rows count; no placeholder name) or in Item. Recipes without a trainer, a recipe item or a known source stay in; they only lack `tr` and `ri`. Per profession the count equals the addon's list (2 470 recipes at game build 1.60.1.71542). A recipe item is item class 9 in Item with a name in ItemSparse; one without a name is left out of `ritems`, its recipe stays. Every recipe item of a listed recipe is in `ritems`, with or without a source. Trainers come from vmangos `npc_trainer` (by NPC) and `npc_trainer_template` (through `creature_template.trainer_id`); both list the learn spell, which the pipeline follows (effect 36) to the crafting spell. The recipe-item sources use the same gathering as for items.
+
+### German names
+
+wago.tools does not always have German hotfix rows for a game build (for 1.60.1.71542 only English, Korean and Chinese imports exist). A name that only a hotfix adds or changes then has no German text in the game tables. The build takes it from the previous `data/gear.json` as long as the English name is the same. `pipeline.validate` refuses data where the share of items, recipes or ritems with `de` fell by more than 5 percent (relative) against the committed `data/gear.json`.
+
 ### manifest
 
-`schema`, `revision` (first 16 hex digits of the SHA-256 of `gear.json`), `sha256`, `bytes`, `game`, `counts` (`items`, `estimated`, `withSource`, `withoutSource`, `q2to5`, ...), `sources` (name, url, license, version).
+`schema`, `revision` (first 16 hex digits of the SHA-256 of `gear.json`), `sha256`, `bytes`, `game`, `counts` (`items`, `estimated`, `withSource`, `withoutSource`, `q2to5`, `recipes`, `ritems`, ...), `sources` (name, url, license, version).
 
 ## Corrections by hand
 

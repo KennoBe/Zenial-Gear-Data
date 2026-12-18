@@ -26,7 +26,10 @@ SRC_KEYS = {
     "vendor": {"t", "id"}, "craft": {"t", "sk", "lv", "sp"}, "world": {"t", "lo", "hi"},
     "pvp": {"t", "rank"}, "rep": {"t", "f", "lv"},
 }
-SECTIONS = ("npcs", "objects", "quests", "zones", "instances", "factions", "skills", "sets", "items")
+SECTIONS = ("npcs", "objects", "quests", "zones", "instances", "factions", "skills", "sets", "items", "recipes", "ritems")
+RECIPE_KEYS = {"n", "de", "sk", "it", "lv", "au", "ri", "tr"}
+RITEM_KEYS = {"n", "de", "q", "ic", "sk", "rk", "sp", "src"}
+MAX_TEACHERS_PER_SIDE = 4
 ITEM_KEYS = {"n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "e", "src"}
 
 
@@ -72,23 +75,98 @@ def _check_layout(raw, rep):
     return text
 
 
+def _check_src_refs(d, rep, label, iid, it):
+    npcs, objs, quests = d["npcs"], d["objects"], d["quests"]
+    for s in it.get("src", []):
+        t = s["t"]
+        if t == "drop" and str(s["id"]) not in npcs:
+            rep.err("%s %s: drop npc %s missing" % (label, iid, s["id"]))
+        elif t == "vendor" and str(s["id"]) not in npcs:
+            rep.err("%s %s: vendor npc %s missing" % (label, iid, s["id"]))
+        elif t == "obj" and str(s["id"]) not in objs:
+            rep.err("%s %s: object %s missing" % (label, iid, s["id"]))
+        elif t == "quest" and str(s["id"]) not in quests:
+            rep.err("%s %s: quest %s missing" % (label, iid, s["id"]))
+        elif t == "craft" and str(s["sk"]) not in d["skills"]:
+            rep.err("%s %s: skill %s missing" % (label, iid, s["sk"]))
+        elif t == "rep" and str(s["f"]) not in d["factions"]:
+            rep.err("%s %s: faction %s missing" % (label, iid, s["f"]))
+
+
+def _is_id_list(v):
+    return isinstance(v, list) and v and all(isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in v)
+
+
+def _check_recipes(d, rep):
+    """recipes (crafting spell -> {sk, it, lv, ri, tr}) and ritems (recipe items), see README."""
+    npcs, ritems = d["npcs"], d["ritems"]
+    taught = {}
+    for sid, r in d["recipes"].items():
+        where = "recipe %s" % sid
+        if set(r) - RECIPE_KEYS:
+            rep.err("%s: unknown keys %s" % (where, sorted(set(r) - RECIPE_KEYS)))
+        if not isinstance(r.get("sk"), int) or str(r.get("sk")) not in d["skills"]:
+            rep.err("%s: skill %r missing" % (where, r.get("sk")))
+        for k in ("it", "lv"):
+            if k in r and (not isinstance(r[k], int) or isinstance(r[k], bool) or r[k] <= 0):
+                rep.err("%s: bad %s" % (where, k))
+        for k in ("n", "de"):
+            if k in r and (not isinstance(r[k], str) or not r[k]):
+                rep.err("%s: bad %s" % (where, k))
+        if "n" not in r and "de" in r:
+            rep.err("%s: de without n" % where)
+        if "au" in r and (r["au"] != 1 or isinstance(r["au"], bool)):
+            rep.err("%s: au must be 1" % where)
+        for k in ("ri", "tr"):
+            if k in r and not _is_id_list(r[k]):
+                rep.err("%s: bad %s" % (where, k))
+        for iid in r.get("ri", []) if _is_id_list(r.get("ri")) else []:
+            if str(iid) not in ritems:
+                rep.err("%s: recipe item %s missing" % (where, iid))
+            elif taught.setdefault(iid, sid) != sid:
+                rep.err("%s: recipe item %s teaches another recipe" % (where, iid))
+        sides = {}
+        for nid in r.get("tr", []) if _is_id_list(r.get("tr")) else []:
+            npc = npcs.get(str(nid))
+            if npc is None:
+                rep.err("%s: teacher npc %s missing" % (where, nid))
+            else:
+                sides[npc.get("f", "")] = sides.get(npc.get("f", ""), 0) + 1
+        if any(n > MAX_TEACHERS_PER_SIDE for n in sides.values()):
+            rep.err("%s: more than %d teachers per side" % (where, MAX_TEACHERS_PER_SIDE))
+    for iid, r in ritems.items():
+        where = "ritem %s" % iid
+        if iid in d["items"]:
+            rep.err("%s: also in items" % where)
+        if set(r) - RITEM_KEYS:
+            rep.err("%s: unknown keys %s" % (where, sorted(set(r) - RITEM_KEYS)))
+        for key in ("n", "q", "sk", "sp"):
+            if key not in r:
+                rep.err("%s: missing %s" % (where, key))
+        if not isinstance(r.get("q"), int) or not 0 <= r.get("q", -1) <= 5:
+            rep.err("%s: bad quality" % where)
+        if "rk" in r and (not isinstance(r["rk"], int) or isinstance(r["rk"], bool) or r["rk"] <= 0):
+            rep.err("%s: bad rk" % where)
+        if str(r.get("sk")) not in d["skills"]:
+            rep.err("%s: skill %s missing" % (where, r.get("sk")))
+        rec = d["recipes"].get(str(r.get("sp")))
+        if rec is None:
+            rep.err("%s: recipe %s missing" % (where, r.get("sp")))
+        elif int(iid) not in rec.get("ri", []):
+            rep.err("%s: recipe %s does not list it" % (where, r.get("sp")))
+        elif rec.get("sk") != r.get("sk"):
+            rep.err("%s: skill differs from its recipe" % where)
+        for s in r.get("src", []):
+            keys = SRC_KEYS.get(s.get("t"))
+            if keys is None or set(s) - keys:
+                rep.err("%s: bad source %r" % (where, s))
+        _check_src_refs(d, rep, "ritem", iid, r)
+
+
 def _check_refs(d, rep):
     npcs, objs, quests = d["npcs"], d["objects"], d["quests"]
     for iid, it in d["items"].items():
-        for s in it.get("src", []):
-            t = s["t"]
-            if t == "drop" and str(s["id"]) not in npcs:
-                rep.err("item %s: drop npc %s missing" % (iid, s["id"]))
-            elif t == "vendor" and str(s["id"]) not in npcs:
-                rep.err("item %s: vendor npc %s missing" % (iid, s["id"]))
-            elif t == "obj" and str(s["id"]) not in objs:
-                rep.err("item %s: object %s missing" % (iid, s["id"]))
-            elif t == "quest" and str(s["id"]) not in quests:
-                rep.err("item %s: quest %s missing" % (iid, s["id"]))
-            elif t == "craft" and str(s["sk"]) not in d["skills"]:
-                rep.err("item %s: skill %s missing" % (iid, s["sk"]))
-            elif t == "rep" and str(s["f"]) not in d["factions"]:
-                rep.err("item %s: faction %s missing" % (iid, s["f"]))
+        _check_src_refs(d, rep, "item", iid, it)
         if "set" in it and str(it["set"]) not in d["sets"]:
             rep.err("item %s: set %s missing" % (iid, it["set"]))
     for kind, table in (("npc", npcs), ("object", objs)):
@@ -216,11 +294,41 @@ def _committed_counts():
         return None
 
 
+def _committed_gear():
+    try:
+        out = subprocess.run(["git", "show", "HEAD:data/gear.json"], cwd=fetch.ROOT, capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    try:
+        return json.loads(out.stdout.decode("utf-8"))
+    except ValueError:
+        return None
+
+
+def _german_share(d, section):
+    """Share of the records of a section that have a German name (None if the section is empty or missing)."""
+    table = d.get(section)
+    if not isinstance(table, dict) or not table:
+        return None
+    return sum(1 for r in table.values() if r.get("de")) / float(len(table))
+
+
+def _check_german(d, old, rep):
+    """The share of items, recipes and ritems with a German name may not fall by more than 5 percent (relative)
+    against the committed data; sections the committed data does not have are not compared."""
+    for section in ("items", "recipes", "ritems"):
+        before, now = _german_share(old, section), _german_share(d, section)
+        if before and now is not None and now < before * (1 - MAX_DROP_PERCENT / 100.0):
+            rep.err("%s with a German name dropped from %.1f %% to %.1f %%" % (section, before * 100, now * 100))
+
+
 def _check_regression(m, rep):
     old = _committed_counts()
     if not old:
         return
-    for key in ("items", "withSource"):
+    for key in ("items", "withSource", "recipes", "ritems"):  # the last two only once the committed manifest has them
         before, now = old.get(key), m["counts"].get(key)
         if before and now is not None and now < before * (1 - MAX_DROP_PERCENT / 100.0):
             rep.err("%s dropped from %d to %d (more than %.0f %%)" % (key, before, now, MAX_DROP_PERCENT))
@@ -252,14 +360,21 @@ def validate(use_git=True):
             rep.err("section %s is not sorted by id" % name)
     _check_classes(d, rep)
     _check_items(d, rep)
+    _check_recipes(d, rep)
     _check_refs(d, rep)
     m = _check_manifest(raw, rep)
     if m["counts"].get("items") != len(d["items"]):
         rep.err("manifest item count mismatch")
+    for key in ("recipes", "ritems"):
+        if m["counts"].get(key) != len(d[key]):
+            rep.err("manifest %s count mismatch" % key)
     if m["game"] != d["game"]:
         rep.err("manifest game mismatch")
     if use_git:
         _check_regression(m, rep)
+        old = _committed_gear()
+        if old:
+            _check_german(d, old, rep)
     return rep.errors
 
 
