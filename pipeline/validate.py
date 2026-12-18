@@ -30,7 +30,7 @@ SECTIONS = ("npcs", "objects", "quests", "zones", "instances", "factions", "skil
 RECIPE_KEYS = {"n", "de", "sk", "it", "lv", "au", "ri", "tr", "ic", "q", "y", "g"}
 RITEM_KEYS = {"n", "de", "q", "ic", "sk", "rk", "sp", "src"}
 MAX_TEACHERS_PER_SIDE = 4
-ITEM_KEYS = {"n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "e", "src"}
+ITEM_KEYS = {"n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "pd", "e", "src"}
 
 
 CLASSES = ("DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR")
@@ -258,6 +258,9 @@ def _check_items(d, rep):
                 rep.err("item %s: bad stat value %s=%r" % (iid, k, v))
         if "d" in it and (len(it["d"]) != 4 or it["d"][0] > it["d"][1]):
             rep.err("item %s: bad damage" % iid)
+        if "pd" in it and (not isinstance(it["pd"], (int, float)) or isinstance(it["pd"], bool)
+                           or not 0 < it["pd"] < 200):
+            rep.err("item %s: bad pd %r" % (iid, it["pd"]))
         for fx in it.get("fx", []):
             if fx.get("t") not in ("equip", "use", "proc") or "en" not in fx:
                 rep.err("item %s: bad fx" % iid)

@@ -16,7 +16,7 @@ KEY_ORDER = {
     "quests": ("n", "de", "l", "rl", "f", "cl", "s", "z"),
     "recipes": ("n", "de", "sk", "it", "lv", "au", "ri", "tr", "ic", "q", "y", "g"),
     "ritems": ("n", "de", "q", "ic", "sk", "rk", "sp", "src"),
-    "items": ("n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "e", "src"),
+    "items": ("n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "pd", "e", "src"),
 }
 SRC_ORDER = ("t", "id", "p", "n", "de", "sk", "lv", "sp", "lo", "hi", "rank", "f")
 
@@ -228,6 +228,7 @@ def build(build_id=None, offline=False, out_dir=None):
         "recipesWithQuality": sum(1 for r in recipes.values() if "q" in r),
         "recipesWithYellowGrey": sum(1 for r in recipes.values() if "y" in r and "g" in r),
         "withGerman": sum(1 for r in items.values() if r.get("de")),
+        "itemsWithProcDps": sum(1 for r in items.values() if "pd" in r),
     }
     sha = hashlib.sha256(data).hexdigest()
     manifest = {

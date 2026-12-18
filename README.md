@@ -56,6 +56,7 @@ Only referenced npcs, objects, quests, zones, instances, factions, skills and se
 | `d` | weapon `[min, max, speed, dps]`; dps is derived from the rounded damage range, like the tooltip |
 | `st` | stats, see below |
 | `fx` | effect texts `[{t:"equip"/"use"/"proc", de, en}]` for effects that are not stats |
+| `pd` | estimated damage per second from proc effects (trigger "on hit"), two decimals, only if the proc does damage; see below |
 | `e` | `1` = estimated: the item is missing in the game tables and their hotfixes, values come from the Classic item template (vmangos). Forever may have changed such items. |
 | `src` | where to get it, best first |
 
@@ -70,6 +71,12 @@ Stats (`st`) are whole numbers except where noted:
 - Forever stores hit, crit, dodge, parry and block as ratings. At level 60 one percent is 10 hit, 14 crit, 12 dodge, 15 parry or 5 block rating, so these are written as percent (two decimals). Hit and crit count for spells, too; `shit` and `scrit` only appear where an effect names spells alone. Equip effects that grant percent are added to the same keys. `haste` and `exp` are the raw values from the game.
 - `wskill` is an object `{ "<skillLineId>": bonus }`, for example `{"172": 3}` for +3 two-handed axes (SkillLine ids: 43 swords, 44 axes, 54 maces, 55 two-handed swords, 160 two-handed maces, 172 two-handed axes, 173 daggers, 473 fist weapons, and so on).
 - Item stats come from the item budget (`StatPercentEditor * RandPropPoints / 10000`, rounded). Equip effects are translated into stats where possible. Effects that cannot be a stat (and stats without a key, such as spell penetration, weapon damage, profession skills or "against Undead" bonuses) become `fx` texts. Texts with placeholders that cannot be resolved are dropped.
+
+Proc damage (`pd`) is an estimate: damage per cast times casts per minute, divided by 60.
+
+- Damage per cast comes from the effects of the proc spell: direct school damage (spell effect 2) counts with its base value (the spread of the game's `Variance` is symmetric, so the mean is the base value); periodic damage (aura 3) counts per tick times ticks, where ticks are the spell duration divided by the tick period. If the spell triggers another spell (trigger spell, proc trigger or periodic trigger), that spell is followed one step. Healing, buffs, power drains and every other effect do not count; a proc without damage has no `pd`.
+- Rate: the `BaseProcRate` of the spell's SpellProcsPerMinute row (looked up through SpellAuraOptions, also for the triggered spell). Without such a row the standard of 2 casts per minute applies, the same as in the Companion's GearQuest. A bare ProcChance is not converted, because the weapon speed does not belong to the spell.
+- Limits: spell power and attack power coefficients, crits, resistances, armor, target count (chain or area), charges and cooldown limits are not modelled. Values of 200 or more are dropped as implausible. Only items from the game tables get `pd`, not estimated Classic items (`e`).
 
 Sources in `src`:
 

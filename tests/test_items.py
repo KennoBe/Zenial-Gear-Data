@@ -16,6 +16,7 @@ def fake_tables():
     t.spell_effects = collections.defaultdict(list)
     t.spell_en, t.spell_de = {}, {}
     t.aura_options, t.spell_duration = {}, {}
+    t.ppm = {}
     return t
 
 
@@ -121,6 +122,59 @@ class SpellTextTest(unittest.TestCase):
         self.assertEqual(I._effect_stats(t, 10), ({"ap": 14}, {}))
         self.assertEqual(I._effect_stats(t, 11), ({"sp": 8}, {}))
         self.assertIsNone(I._effect_stats(t, 12))  # not expressible as a stat
+
+
+class ProcDpsTest(unittest.TestCase):
+    def tables(self):
+        t = fake_tables()
+        # 1: direct damage 300 (school damage); 2: bleed 100 every 3 s for 15 s; 3: heal; 4 triggers 1; 5 buff
+        t.spell_effects[1] = [{"Effect": "2", "EffectAura": "0", "EffectBasePointsF": "300"}]
+        t.spell_effects[2] = [{"Effect": "6", "EffectAura": "3", "EffectBasePointsF": "100", "EffectAuraPeriod": "3000"}]
+        t.spell_effects[3] = [{"Effect": "10", "EffectAura": "0", "EffectBasePointsF": "300"}]
+        t.spell_effects[4] = [{"Effect": "6", "EffectAura": "42", "EffectBasePointsF": "0", "EffectTriggerSpell": "1"}]
+        t.spell_effects[5] = [{"Effect": "6", "EffectAura": "99", "EffectMiscValue_0": "0", "EffectBasePointsF": "50"}]
+        t.spell_duration = {2: 15000}
+        return t
+
+    def test_direct_damage_default_rate(self):
+        self.assertEqual(I.proc_dps(self.tables(), 1), 10.0)  # 300 * 2 / 60
+
+    def test_periodic_damage_default_rate(self):
+        self.assertEqual(I.proc_dps(self.tables(), 2), 16.67)  # 5 ticks * 100 * 2 / 60
+
+    def test_ppm_beats_default_rate(self):
+        t = self.tables()
+        t.aura_options[1] = {"SpellProcsPerMinuteID": "455", "ProcChance": "0"}
+        t.ppm = {455: 6.0}
+        self.assertEqual(I.proc_dps(t, 1), 30.0)  # 300 * 6 / 60
+        t.aura_options[2] = {"SpellProcsPerMinuteID": "0", "ProcChance": "30"}
+        self.assertEqual(I.proc_dps(t, 2), 16.67)  # a bare ProcChance is not converted
+
+    def test_no_pd_without_damage(self):
+        t = self.tables()
+        self.assertIsNone(I.proc_dps(t, 3))  # heal
+        self.assertIsNone(I.proc_dps(t, 5))  # buff
+        self.assertIsNone(I.proc_dps(t, 99))
+
+    def test_trigger_spell_chain(self):
+        t = self.tables()
+        self.assertEqual(I.proc_dps(t, 4), 10.0)
+        t.aura_options[4] = {"SpellProcsPerMinuteID": "455", "ProcChance": "0"}
+        t.ppm = {455: 3.0}
+        self.assertEqual(I.proc_dps(t, 4), 15.0)
+
+    def test_item_gets_pd_only_for_proc(self):
+        t = self.tables()
+        t.sparse = {7: sparse(Display_lang="Test", InventoryType="13", ItemLevel="78", RequiredLevel="60",
+                             AllowableClass="-1", AllowableRace_0="-1", AllowableRace_1="-1", Bonding="0", MaxCount="0",
+                             ItemSet="0")}
+        t.sparse_de = {}
+        t.item = {7: {"ClassID": "4", "SubclassID": "0"}}
+        t.item_effects = {7: [{"TriggerType": "2", "SpellID": "2"}, {"TriggerType": "1", "SpellID": "5"}]}
+        out, _ = I.compute_item(t, 7)
+        self.assertEqual(out.get("pd"), 16.67)
+        t.item_effects = {7: [{"TriggerType": "1", "SpellID": "5"}]}
+        self.assertNotIn("pd", I.compute_item(t, 7)[0])
 
 
 if __name__ == "__main__":

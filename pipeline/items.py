@@ -200,6 +200,7 @@ class Tables:
                 d = duration.get(_i(r["DurationIndex"]), 0)
                 if d > 0:
                     self.spell_duration[_i(r["SpellID"])] = d
+        self.ppm = {_i(r["ID"]): _f(r["BaseProcRate"]) for r in rd("SpellProcsPerMinute")}
         self.itemset = {_i(r["ID"]): r for r in rd("ItemSet")}
         self.itemset_de = {_i(r["ID"]): r for r in rd("ItemSet", "deDE")}
 
@@ -580,6 +581,52 @@ def _fx_text(tables, spell_id):
 
 TRIGGER_NAME = {0: "use", 1: "equip", 2: "proc"}
 
+# Estimated damage per second from proc effects (item field "pd").
+PROC_DEFAULT_PER_MIN = 2.0   # same assumption as GearQuest when the spell has no procs-per-minute row
+PROC_DPS_MAX = 200           # anything above is not a plausible estimate and is dropped
+EFFECT_SCHOOL_DAMAGE = 2
+AURA_PERIODIC_DAMAGE = 3
+_TRIGGER_EFFECT = {(64, 0), (6, 42), (6, 23)}  # (Effect, EffectAura): trigger spell, proc trigger, periodic trigger
+
+
+def _spell_damage(tables, spell_id, follow=True):
+    """Damage of one cast: direct school damage plus periodic damage (ticks = duration / period).
+    The effect value is the mean (the table's Variance spreads it symmetrically). Heals, buffs and drains do not count.
+    A triggered spell is followed one step."""
+    total = 0.0
+    for e in tables.spell_effects.get(spell_id, []):
+        eff, aura = _i(e.get("Effect")), _i(e.get("EffectAura"))
+        if eff == EFFECT_SCHOOL_DAMAGE:
+            total += abs(_f(e.get("EffectBasePointsF")))
+        elif aura == AURA_PERIODIC_DAMAGE:
+            period, dur = _f(e.get("EffectAuraPeriod")), tables.spell_duration.get(spell_id, 0)
+            if period > 0 and dur > 0:
+                total += abs(_f(e.get("EffectBasePointsF"))) * (dur / period)
+        elif follow and (eff, aura) in _TRIGGER_EFFECT and _i(e.get("EffectTriggerSpell")):
+            total += _spell_damage(tables, _i(e["EffectTriggerSpell"]), False)
+    return total
+
+
+def _proc_rate(tables, spell_id):
+    """Casts per minute: the procs-per-minute row of the spell (or of the spell it triggers), else the default."""
+    spells = [spell_id] + [_i(e["EffectTriggerSpell"]) for e in tables.spell_effects.get(spell_id, [])
+                           if (_i(e.get("Effect")), _i(e.get("EffectAura"))) in _TRIGGER_EFFECT and _i(e.get("EffectTriggerSpell"))]
+    for sid in spells:
+        ao = tables.aura_options.get(sid)
+        rate = tables.ppm.get(_i(ao.get("SpellProcsPerMinuteID"))) if ao else None
+        if rate:
+            return rate
+    return PROC_DEFAULT_PER_MIN
+
+
+def proc_dps(tables, spell_id):
+    """Estimated damage per second of a proc spell, or None when it does no damage."""
+    dmg = _spell_damage(tables, spell_id)
+    if dmg <= 0:
+        return None
+    pd = round(dmg * _proc_rate(tables, spell_id) / 60.0, 2)
+    return pd if 0 < pd < PROC_DPS_MAX else None
+
 
 def compute_item(tables, iid):
     sp = tables.sparse[iid]
@@ -621,6 +668,7 @@ def compute_item(tables, iid):
         en, de_t = STAT_TEXT[stat]
         fx.append({"t": "equip", "de": de_t.format(v=v), "en": en.format(v=v)})
     seen = set()
+    pd = 0.0
     for e in tables.item_effects.get(iid, []):
         trig = _i(e["TriggerType"])
         if trig not in TRIGGER_NAME:
@@ -629,6 +677,8 @@ def compute_item(tables, iid):
         if spell in seen:
             continue
         seen.add(spell)
+        if trig == 2:
+            pd += proc_dps(tables, spell) or 0.0
         if trig == 1:
             mapped = _effect_stats(tables, spell)
             if mapped:
@@ -657,6 +707,8 @@ def compute_item(tables, iid):
         out["st"] = {k: st[k] for k in sorted(st)}
     if fx:
         out["fx"] = [{k: f[k] for k in ("t", "de", "en") if k in f} for f in fx]
+    if 0 < pd < PROC_DPS_MAX:
+        out["pd"] = round(pd, 2)
     return out, ok
 
 

@@ -64,6 +64,7 @@ WAGO_TABLES = {
     "Spell": ["enUS", "deDE"],
     "SpellName": ["enUS", "deDE"],
     "SpellAuraOptions": ["enUS"],
+    "SpellProcsPerMinute": ["enUS"],
     "SpellMisc": ["enUS"],
     "SpellDuration": ["enUS"],
     "SkillLineAbility": ["enUS"],

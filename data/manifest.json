@@ -1,8 +1,8 @@
 {
  "schema": 1,
- "revision": "e2017e5f958efcf3",
- "sha256": "e2017e5f958efcf3c4fcd578390cc147ed44d05269b093d91087a010d8804c5a",
- "bytes": 4821017,
+ "revision": "613a971dc8fdfd8a",
+ "sha256": "613a971dc8fdfd8a739bc72285c55e7530dbe50616bee26b2c6be796df1c1a25",
+ "bytes": 4822964,
  "game": "1.60.1.71542",
  "counts": {
   "items": 12542,
@@ -23,7 +23,8 @@
   "recipesWithIcon": 2470,
   "recipesWithQuality": 2034,
   "recipesWithYellowGrey": 2470,
-  "withGerman": 12417
+  "withGerman": 12417,
+  "itemsWithProcDps": 203
  },
  "sources": [
   {
