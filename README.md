@@ -96,7 +96,7 @@ What each class can wear and the stat weights of its builds, see [weights/README
 - npc: `n, de, lo, hi` (level range), `r` (0 normal, 1 elite, 2 rare elite, 3 boss, 4 rare), `z` zone (AreaTable id), `m` UI map id, `x, y` (0-100), `i` instance map id (instead of coordinates), `f` ("A" or "H" if friendly to one side only).
 - object: `n, de, z, m, x, y, i`.
 - quest: `n, de, l` level, `rl` required level, `f` ("A"/"H" from the classic race bits), `cl` class mask, `s` starter `["n"|"o"|"i", id]` (npc, object, item), `z`.
-- `zones`: `{n, de, m?}`, `instances`: `{n, de, raid?}`, `factions` and `skills`: `{n, de}`, `sets`: `{n, de, items}`.
+- `zones`: `{n, de, m?}`, `instances`: `{n, de, raid?}`, `factions`: `{n, de}`, `skills`: `{n, de, ic?}` (`ic` only for the nine professions: icon file id from SkillLine `SpellIconFileID`, else the icon of its `SpellBookSpellID` spell), `sets`: `{n, de, items}`.
 
 ### recipes and ritems
 
@@ -113,6 +113,12 @@ Crafting recipes of the professions Alchemy (171), Blacksmithing (164), Enchanti
 | `au` | `1` if the profession teaches it automatically (SkillLineAbility AcquireMethod other than 0), shown as "learned with the profession"; such a recipe usually has no `tr` and no `ri` |
 | `ri` | recipe items that teach it (keys of `ritems`, sorted) |
 | `tr` | trainer NPCs (keys of `npcs`, with place), at most 4 per faction side, those with a known place first |
+| `ic` | icon file id: the made item's (Item `IconFileDataID`, else its appearance), for enchantments (and items without an icon) the spell's (SpellMisc `SpellIconFileDataID`) |
+| `q` | quality of the made item (ItemSparse `OverallQualityID`, 0-7); missing for enchantments and items only known to Item |
+| `y` | skill level from which the recipe is yellow (SkillLineAbility `TrivialSkillLineRankLow`); missing if 0 |
+| `g` | skill level from which it is grey (`TrivialSkillLineRankHigh`) |
+
+Difficulty colours: orange from `lv` (or from the start if missing), yellow from `y`, green between `y` and `g`, grey from `g`. `lv` is the learn level from trainers and recipe items and can lie above `y` for some recipes.
 
 `ritems` is keyed by the item id of the recipe item:
 

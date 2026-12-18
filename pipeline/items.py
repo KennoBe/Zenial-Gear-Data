@@ -192,8 +192,11 @@ class Tables:
                 self.aura_options[_i(r["SpellID"])] = r
         duration = {_i(r["ID"]): _i(r["Duration"]) for r in rd("SpellDuration")}
         self.spell_duration = {}
+        self.spell_icon = {}
         for r in rd("SpellMisc"):
             if _i(r["DifficultyID"]) == 0:
+                if _i(r["SpellIconFileDataID"]) and _i(r["SpellID"]) not in self.spell_icon:
+                    self.spell_icon[_i(r["SpellID"])] = _i(r["SpellIconFileDataID"])
                 d = duration.get(_i(r["DurationIndex"]), 0)
                 if d > 0:
                     self.spell_duration[_i(r["SpellID"])] = d

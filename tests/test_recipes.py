@@ -20,19 +20,20 @@ def tables(**kw):
         item_effects[iid] = rows
     sparse = {i: {"Display_lang": n, "RequiredSkillRank": str(rk), "OverallQualityID": "1"}
               for i, (n, rk) in kw.get("sparse", {}).items()}
-    item = {i: {"ClassID": str(c)} for i, c in kw.get("item", {}).items()}
-    return SimpleNamespace(spell_effects=spell_effects, item_effects=item_effects, sparse=sparse, item=item)
+    item = {i: {"ClassID": str(c), "IconFileDataID": str(kw.get("icons", {}).get(i, 0))} for i, c in kw.get("item", {}).items()}
+    return SimpleNamespace(spell_effects=spell_effects, item_effects=item_effects, sparse=sparse, item=item,
+                           look_icon=kw.get("look", {}), spell_icon=kw.get("spell_icon", {}))
 
 
-def sla(row_id, spell, sk, lv=1, acquire=0, high=100):
+def sla(row_id, spell, sk, lv=1, acquire=0, high=100, low=0):
     return {"ID": str(row_id), "Spell": str(spell), "SkillLine": str(sk), "MinSkillLineRank": str(lv),
-            "AcquireMethod": str(acquire), "TrivialSkillLineRankHigh": str(high)}
+            "AcquireMethod": str(acquire), "TrivialSkillLineRankHigh": str(high), "TrivialSkillLineRankLow": str(low)}
 
 
 class AbilityTest(unittest.TestCase):
     def test_only_professions_first_row_wins_auto_flag(self):
         ab = R.profession_abilities([sla(2, 10, 171, 50), sla(1, 10, 164, 1), sla(3, 11, 171, 1, 2), sla(4, 12, 999)])
-        self.assertEqual(ab[10], {"sk": 171, "lv": 50, "hi": 100, "auto": False})
+        self.assertEqual(ab[10], {"sk": 171, "lv": 50, "lo": 0, "hi": 100, "auto": False})
         self.assertTrue(ab[11]["auto"])
         self.assertNotIn(12, ab)
 
@@ -93,6 +94,38 @@ class CraftingSpellTest(unittest.TestCase):
         t = tables(effects=[eff(1, 24, item=10), eff(2, 24, item=10)], sparse={10: ("Potion", 0)})
         got = R.crafting_spells(t, ab, {1: "A", 2: "B"}, {})
         self.assertEqual((got[1]["lv"], got[2]["lv"]), (75, 0))
+
+
+class IconQualityTest(unittest.TestCase):
+    def test_icon_quality_and_colour_steps(self):
+        ab = R.profession_abilities([sla(1, 1, 171, 50, high=125, low=100), sla(2, 2, 333, 1, high=60),
+                                     sla(3, 3, 171, 1, high=50, low=40), sla(4, 4, 171, 1, high=50)])
+        t = tables(effects=[eff(1, 24, item=10), eff(2, 53), eff(3, 24, item=11), eff(4, 24, item=12)],
+                   sparse={10: ("Potion", 0), 11: ("Elixir", 0), 12: ("Salve", 0)},
+                   item={10: 2, 11: 2, 12: 2}, icons={10: 777}, look={11: 888}, spell_icon={2: 555, 4: 444})
+        t.sparse[10]["OverallQualityID"] = "3"
+        got = R.crafting_spells(t, ab, {1: "Potion", 2: "Enchant Boots", 3: "Elixir", 4: "Salve"}, {})
+        self.assertEqual((got[1]["ic"], got[1]["q"], got[1]["y"], got[1]["g"]), (777, 3, 100, 125))
+        self.assertEqual(got[2]["ic"], 555)  # enchantment: the spell's icon
+        self.assertNotIn("q", got[2])
+        self.assertNotIn("y", got[2])  # no yellow step in the table
+        self.assertEqual(got[2]["g"], 60)
+        self.assertEqual(got[3]["ic"], 888)  # icon from the item appearance
+        self.assertEqual(got[4]["ic"], 444)  # item without an icon: the spell's icon
+
+    def test_assemble_copies_new_fields_only_when_set(self):
+        spells = {1: {"n": "A", "sk": 171, "it": 10, "lv": 0, "auto": False, "ic": 7, "q": 2, "y": 5, "g": 9},
+                  2: {"n": "B", "sk": 171, "it": 0, "lv": 0, "auto": False}}
+        recipes, _ = R.assemble(spells, {}, {}, {}, {})
+        self.assertEqual((recipes[1]["ic"], recipes[1]["q"], recipes[1]["y"], recipes[1]["g"]), (7, 2, 5, 9))
+        self.assertEqual(recipes[2], {"n": "B", "sk": 171})
+
+    def test_skill_icons(self):
+        rows = [{"ID": "171", "SpellIconFileID": "136240", "SpellBookSpellID": "0"},
+                {"ID": "164", "SpellIconFileID": "0", "SpellBookSpellID": "9"},
+                {"ID": "185", "SpellIconFileID": "0", "SpellBookSpellID": "0"},
+                {"ID": "6", "SpellIconFileID": "135846", "SpellBookSpellID": "0"}]
+        self.assertEqual(R.skill_icons(rows, {9: 321}), {171: 136240, 164: 321})
 
 
 class TeacherTest(unittest.TestCase):
@@ -158,6 +191,16 @@ class ValidateTest(unittest.TestCase):
             d = good()
             f(d)
             return self.errors(d)
+        d = good()
+        d["recipes"]["100"].update(ic=5, q=3, y=10, g=20)
+        d["skills"]["171"]["ic"] = 9
+        self.assertEqual(self.errors(d), [])
+        self.assertTrue(mut(lambda d: d["recipes"]["100"].update(ic=0)))
+        self.assertTrue(mut(lambda d: d["recipes"]["100"].update(ic="x")))
+        self.assertTrue(mut(lambda d: d["recipes"]["100"].update(q=8)))
+        self.assertTrue(mut(lambda d: d["recipes"]["100"].update(y=30, g=20)))
+        self.assertTrue(mut(lambda d: d["recipes"]["100"].update(y=3, g=4)) == [])  # lv above y is only a note
+        self.assertTrue(mut(lambda d: d["skills"]["171"].update(ic=0)))
         self.assertTrue(mut(lambda d: d["recipes"]["100"].update(zz=1)))
         self.assertTrue(mut(lambda d: d["recipes"]["100"].update(sk=999)))
         self.assertTrue(mut(lambda d: d["recipes"]["100"].update(au=2)))

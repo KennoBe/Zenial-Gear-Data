@@ -27,7 +27,7 @@ SRC_KEYS = {
     "pvp": {"t", "rank"}, "rep": {"t", "f", "lv"},
 }
 SECTIONS = ("npcs", "objects", "quests", "zones", "instances", "factions", "skills", "sets", "items", "recipes", "ritems")
-RECIPE_KEYS = {"n", "de", "sk", "it", "lv", "au", "ri", "tr"}
+RECIPE_KEYS = {"n", "de", "sk", "it", "lv", "au", "ri", "tr", "ic", "q", "y", "g"}
 RITEM_KEYS = {"n", "de", "q", "ic", "sk", "rk", "sp", "src"}
 MAX_TEACHERS_PER_SIDE = 4
 ITEM_KEYS = {"n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "e", "src"}
@@ -42,6 +42,7 @@ WEIGHT_KEYS = (ST_KEYS - {"mana"}) | {"dps", "odps", "rdps", "ar", "mana"}
 class Report:
     def __init__(self):
         self.errors = []
+        self.notes = []  # findings that do not fail the check
 
     def err(self, msg):
         if len(self.errors) < 60:
@@ -101,15 +102,25 @@ def _check_recipes(d, rep):
     """recipes (crafting spell -> {sk, it, lv, ri, tr}) and ritems (recipe items), see README."""
     npcs, ritems = d["npcs"], d["ritems"]
     taught = {}
+    for sk, r in d["skills"].items():
+        if "ic" in r and (not isinstance(r["ic"], int) or isinstance(r["ic"], bool) or r["ic"] <= 0):
+            rep.err("skill %s: bad ic" % sk)
     for sid, r in d["recipes"].items():
         where = "recipe %s" % sid
         if set(r) - RECIPE_KEYS:
             rep.err("%s: unknown keys %s" % (where, sorted(set(r) - RECIPE_KEYS)))
         if not isinstance(r.get("sk"), int) or str(r.get("sk")) not in d["skills"]:
             rep.err("%s: skill %r missing" % (where, r.get("sk")))
-        for k in ("it", "lv"):
+        for k in ("it", "lv", "ic", "y", "g"):
             if k in r and (not isinstance(r[k], int) or isinstance(r[k], bool) or r[k] <= 0):
                 rep.err("%s: bad %s" % (where, k))
+        if "q" in r and (not isinstance(r["q"], int) or isinstance(r["q"], bool) or not 0 <= r["q"] <= 7):
+            rep.err("%s: bad q" % where)
+        # y <= g is a hard rule. lv (vmangos trainer / recipe item level first) may lie above y: only noted.
+        if isinstance(r.get("y"), int) and isinstance(r.get("g"), int) and r["y"] > r["g"]:
+            rep.err("%s: y above g" % where)
+        if isinstance(r.get("lv"), int) and isinstance(r.get("y"), int) and r["lv"] > r["y"]:
+            rep.notes.append(where)
         for k in ("n", "de"):
             if k in r and (not isinstance(r[k], str) or not r[k]):
                 rep.err("%s: bad %s" % (where, k))
@@ -334,8 +345,13 @@ def _check_regression(m, rep):
             rep.err("%s dropped from %d to %d (more than %.0f %%)" % (key, before, now, MAX_DROP_PERCENT))
 
 
+LAST_NOTES = []
+
+
 def validate(use_git=True):
     rep = Report()
+    LAST_NOTES.clear()
+    rep.notes = LAST_NOTES
     gear = os.path.join(DATA, "gear.json")
     if not os.path.exists(gear):
         return ["data/gear.json missing"]
@@ -381,6 +397,8 @@ def validate(use_git=True):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     errors = validate(use_git="--no-git" not in argv)
+    if LAST_NOTES:
+        print("note: %d recipes have a learn level (lv) above their yellow step (y)" % len(LAST_NOTES))
     if errors:
         for e in errors:
             print("ERROR:", e)

@@ -36,8 +36,9 @@ def good(name):
 
 
 def profession_abilities(rows):
-    """SkillLineAbility rows -> {spell: {"sk", "lv", "hi", "auto"}} for the professions. The first row in file
-    order wins (like the addon generator); `hi` is TrivialSkillLineRankHigh, `auto` is true if the spell is not
+    """SkillLineAbility rows -> {spell: {"sk", "lv", "lo", "hi", "auto"}} for the professions. The first row in file
+    order wins (like the addon generator); `lo` is TrivialSkillLineRankLow (yellow from), `hi` is
+    TrivialSkillLineRankHigh (grey from), `auto` is true if the spell is not
     learned from a trainer or a recipe item (AcquireMethod other than 0)."""
     out = {}
     for r in rows:
@@ -45,7 +46,8 @@ def profession_abilities(rows):
         spell = _i(r["Spell"])
         if sk not in PROFESSIONS or spell in out:
             continue
-        out[spell] = {"sk": sk, "lv": _i(r["MinSkillLineRank"]), "hi": _i(r["TrivialSkillLineRankHigh"]),
+        out[spell] = {"sk": sk, "lv": _i(r["MinSkillLineRank"]),
+                      "lo": _i(r.get("TrivialSkillLineRankLow")), "hi": _i(r["TrivialSkillLineRankHigh"]),
                       "auto": _i(r["AcquireMethod"]) != 0}
     return out
 
@@ -68,6 +70,12 @@ def _item_ok(tables, item):
     return item in tables.item
 
 
+def _item_icon(tables, item):
+    """Icon file id of an item (Item table, else its appearance), or 0."""
+    icon = _i((tables.item.get(item) or {}).get("IconFileDataID"))
+    return icon or (getattr(tables, "look_icon", None) or {}).get(item) or 0
+
+
 def _result(tables, spell):
     """(created item id or 0, is an enchantment) of a crafting spell; the item is the one of the lowest effect index."""
     item, enchant = 0, False
@@ -83,7 +91,7 @@ def _result(tables, spell):
 def crafting_spells(tables, abilities, spell_names, spell_names_de, learn_level=None):
     """Spell id -> {"n", "de", "sk", "it", "lv", "auto"} for the crafting spells of the professions that the
     addon lists: thresholds set, a name that is no placeholder, and an enchantment or a created item.
-    `it` is 0 for enchantments; `lv` is the skill level it can be learned at (vmangos trainers and recipe items
+    `it` is 0 for enchantments; `ic` icon, `q` quality of the made item, `y`/`g` yellow/grey from skill level; `lv` is the skill level it can be learned at (vmangos trainers and recipe items
     first, then the game table if it says more than 1; 0 = unknown)."""
     learn_level = learn_level or {}
     out = {}
@@ -96,6 +104,16 @@ def crafting_spells(tables, abilities, spell_names, spell_names_de, learn_level=
             continue
         rec = {"n": name, "sk": ab["sk"], "it": item,
                "lv": learn_level.get(spell) or (ab["lv"] if ab["lv"] > 1 else 0), "auto": ab["auto"]}
+        # icon: the made item's, for enchantments (and items without an icon) the spell's
+        icon = (_item_icon(tables, item) if item else 0) or (getattr(tables, "spell_icon", None) or {}).get(spell, 0)
+        if icon > 0:
+            rec["ic"] = icon
+        sp = tables.sparse.get(item) if item else None
+        if sp is not None and "OverallQualityID" in sp:
+            rec["q"] = _i(sp["OverallQualityID"])
+        if ab.get("lo", 0) > 0:
+            rec["y"] = ab["lo"]
+        rec["g"] = ab["hi"]
         de = (spell_names_de.get(spell) or "").strip()
         if de and de != name:
             rec["de"] = de
@@ -182,6 +200,9 @@ def assemble(spells, ritems, ritem_src, teachers, ritem_tables):
             out["ri"] = ids
         if tr:
             out["tr"] = tr
+        for k in ("ic", "q", "y", "g"):
+            if k in rec:
+                out[k] = rec[k]
         recipes[spell] = out
         for iid in ids:
             r = dict(ritem_tables[iid])
@@ -193,3 +214,16 @@ def assemble(spells, ritems, ritem_src, teachers, ritem_tables):
                 r["src"] = ritem_src[iid]
             out_items[iid] = r
     return recipes, out_items
+
+
+def skill_icons(skill_rows, spell_icon):
+    """Profession id -> icon file id: SkillLine SpellIconFileID, else the icon of its SpellBookSpellID spell."""
+    out = {}
+    for r in skill_rows:
+        sk = _i(r["ID"])
+        if sk not in PROFESSIONS:
+            continue
+        icon = _i(r.get("SpellIconFileID")) or spell_icon.get(_i(r.get("SpellBookSpellID")), 0)
+        if icon > 0:
+            out[sk] = icon
+    return out

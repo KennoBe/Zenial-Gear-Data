@@ -14,7 +14,7 @@ KEY_ORDER = {
     "npcs": ("n", "de", "lo", "hi", "r", "z", "m", "x", "y", "i", "f"),
     "objects": ("n", "de", "z", "m", "x", "y", "i"),
     "quests": ("n", "de", "l", "rl", "f", "cl", "s", "z"),
-    "recipes": ("n", "de", "sk", "it", "lv", "au", "ri", "tr"),
+    "recipes": ("n", "de", "sk", "it", "lv", "au", "ri", "tr", "ic", "q", "y", "g"),
     "ritems": ("n", "de", "q", "ic", "sk", "rk", "sp", "src"),
     "items": ("n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "e", "src"),
 }
@@ -181,6 +181,9 @@ def build(build_id=None, offline=False, out_dir=None):
             rec["ic"] = icon
         ritem_tables[iid] = rec
     recipes, out_ritems = recipelib.assemble(spells, ritems, src, teachers, ritem_tables)
+    for sk, icon in recipelib.skill_icons(fetch.read_csv(build_id, "SkillLine"), tables.spell_icon).items():
+        if sk in skills:
+            skills[sk]["ic"] = icon
     write_hand_items(hand)
     print("hotfixed items:", len(tables.hotfixed), "hand items:", len(hand["items"]))
     # Changes only when the hotfix rows in use change, so an unchanged day creates no commit.
@@ -221,6 +224,9 @@ def build(build_id=None, offline=False, out_dir=None):
         "npcs": len(npcs), "objects": len(objs), "quests": len(quests), "sets": len(sets),
         "hotfixed": len(tables.hotfixed), "byHand": len(hand["items"]),
         "recipes": len(recipes), "ritems": len(out_ritems),
+        "recipesWithIcon": sum(1 for r in recipes.values() if "ic" in r),
+        "recipesWithQuality": sum(1 for r in recipes.values() if "q" in r),
+        "recipesWithYellowGrey": sum(1 for r in recipes.values() if "y" in r and "g" in r),
         "withGerman": sum(1 for r in items.values() if r.get("de")),
     }
     sha = hashlib.sha256(data).hexdigest()
