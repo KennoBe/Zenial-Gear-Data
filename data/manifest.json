@@ -1,8 +1,8 @@
 {
  "schema": 1,
- "revision": "613a971dc8fdfd8a",
- "sha256": "613a971dc8fdfd8a739bc72285c55e7530dbe50616bee26b2c6be796df1c1a25",
- "bytes": 4822964,
+ "revision": "61086b6a72057a81",
+ "sha256": "61086b6a72057a81d1eb37ca7c184b0c9da1c94ad7d7fdf1b4d3f5286862e0ba",
+ "bytes": 4824790,
  "game": "1.60.1.71542",
  "counts": {
   "items": 12542,
@@ -23,7 +23,7 @@
   "recipesWithIcon": 2470,
   "recipesWithQuality": 2034,
   "recipesWithYellowGrey": 2470,
-  "withGerman": 12417,
+  "withGerman": 12470,
   "itemsWithProcDps": 203
  },
  "sources": [
@@ -43,7 +43,7 @@
    "name": "Questie/QuestieDB (data/Forever)",
    "url": "https://github.com/Questie/QuestieDB",
    "license": "GPL-3.0",
-   "version": "d878530d1ccbbe1a7f01022f3b7b67075cdf6534"
+   "version": "05524aea41ad5189ea65738efa94297ecd2dbf87"
   },
   {
    "name": "vmangos/core (db_latest, db-sqlite)",
