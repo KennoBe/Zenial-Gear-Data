@@ -1,29 +1,29 @@
 {
  "schema": 1,
- "revision": "61086b6a72057a81",
- "sha256": "61086b6a72057a81d1eb37ca7c184b0c9da1c94ad7d7fdf1b4d3f5286862e0ba",
- "bytes": 4824790,
+ "revision": "2b13fc629149be5a",
+ "sha256": "2b13fc629149be5a5039c8026f545d3ebd1ab80e949e4672c0c41b4225852e98",
+ "bytes": 4825725,
  "game": "1.60.1.71542",
  "counts": {
-  "items": 12542,
+  "items": 12546,
   "estimated": 719,
   "withSource": 9699,
-  "withoutSource": 2843,
-  "q2to5": 11371,
+  "withoutSource": 2847,
+  "q2to5": 11375,
   "q2to5WithSource": 8870,
-  "q2to5WithoutSource": 2501,
+  "q2to5WithoutSource": 2505,
   "npcs": 2522,
   "objects": 102,
   "quests": 1174,
   "sets": 237,
-  "hotfixed": 7972,
+  "hotfixed": 7977,
   "byHand": 450,
   "recipes": 2470,
   "ritems": 1812,
   "recipesWithIcon": 2470,
   "recipesWithQuality": 2034,
   "recipesWithYellowGrey": 2470,
-  "withGerman": 12470,
+  "withGerman": 12476,
   "itemsWithProcDps": 203
  },
  "sources": [
@@ -37,7 +37,7 @@
    "name": "wago.tools (hotfixes, product wowf)",
    "url": "https://wago.tools/hotfixes",
    "license": "game data, see README",
-   "version": "89107f92e813160e"
+   "version": "ad72b69de2674959"
   },
   {
    "name": "Questie/QuestieDB (data/Forever)",
