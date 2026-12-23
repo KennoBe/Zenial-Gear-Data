@@ -144,6 +144,7 @@ Difficulty colours: orange from `lv` (or from the start if missing), yellow from
 | `sk` | profession, a key of `skills` |
 | `rk` | skill level the item requires; missing if none |
 | `sp` | the crafting spell it teaches, a key of `recipes` |
+| `vp` | the price in copper at a vendor, if one sells it (often in limited stock; price from ItemSparse, before any reputation discount) |
 | `src` | where to get it, same objects and order as for items |
 
 A crafting spell is listed by the rule of the addon generator `_dev/tools/community_craft_data.py` in the `wow` repository (both are kept the same; each notes this in its comment): TrivialSkillLineRankHigh is above 0, SpellName is no placeholder, and the spell is an enchantment (spell effects 53, 54, 92) or creates (effect 24) an item that exists in ItemSparse (hotfix rows count; no placeholder name) or in Item. Recipes without a trainer, a recipe item or a known source stay in; they only lack `tr` and `ri`. Per profession the count equals the addon's list (2 470 recipes at game build 1.60.1.71542). A recipe item is item class 9 in Item with a name in ItemSparse; one without a name is left out of `ritems`, its recipe stays. Every recipe item of a listed recipe is in `ritems`, with or without a source. Trainers come from vmangos `npc_trainer` (by NPC) and `npc_trainer_template` (through `creature_template.trainer_id`); both list the learn spell, which the pipeline follows (effect 36) to the crafting spell. The recipe-item sources use the same gathering as for items.

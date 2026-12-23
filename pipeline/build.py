@@ -16,7 +16,7 @@ KEY_ORDER = {
     "quests": ("n", "de", "l", "rl", "f", "cl", "s", "z"),
     "recipes": ("n", "de", "sk", "it", "lv", "au", "ri", "tr", "ic", "q", "y", "g", "rg", "nu", "sl", "c", "k", "s", "rl"),
     "materials": ("n", "de", "q", "ic", "vp"),
-    "ritems": ("n", "de", "q", "ic", "sk", "rk", "sp", "src"),
+    "ritems": ("n", "de", "q", "ic", "sk", "rk", "sp", "vp", "src"),
     "items": ("n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "pd", "e", "src"),
 }
 SRC_ORDER = ("t", "id", "p", "n", "de", "sk", "lv", "sp", "lo", "hi", "rank", "f")
@@ -182,6 +182,8 @@ def build(build_id=None, offline=False, out_dir=None):
             rec["ic"] = icon
         ritem_tables[iid] = rec
     recipes, out_ritems = recipelib.assemble(spells, ritems, src, teachers, ritem_tables)
+    recipelib.add_vendor_prices(out_ritems, lambda item: pricelib.VendorPrices.buy(tables.sparse.get(item)))
+
     def vendor_price(item):
         sold = item in vm.vendor_unlimited or (item not in vm.vendor_items and sources.Questie.get(questie.items.get(item), 14))
         return pricelib.VendorPrices.buy(tables.sparse.get(item)) if sold else 0

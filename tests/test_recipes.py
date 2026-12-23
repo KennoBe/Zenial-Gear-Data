@@ -187,6 +187,14 @@ class TrainerTest(unittest.TestCase):
         self.assertEqual(got[80], {200, 201})  # the spell behind the learn spell
 
 
+class VendorPriceTest(unittest.TestCase):
+    def test_only_items_a_vendor_sells(self):
+        ritems = {1: {"src": [{"t": "quest", "id": 2}, {"t": "vendor", "id": 3}]}, 2: {"src": [{"t": "drop", "id": 3}]}, 3: {},
+                  4: {"src": [{"t": "vendor", "id": 3}]}}
+        R.add_vendor_prices(ritems, {1: 200, 2: 300, 3: 400, 4: 0}.get)
+        self.assertEqual({i: r.get("vp") for i, r in ritems.items()}, {1: 200, 2: None, 3: None, 4: None})
+
+
 def good():
     return {"schema": 1, "game": "x", "npcs": {"5": {"n": "T", "f": "A"}, "6": {"n": "V"}}, "objects": {}, "quests": {},
             "zones": {}, "instances": {}, "factions": {}, "skills": {"171": {"n": "Alchemy"}}, "sets": {}, "items": {},
@@ -218,6 +226,8 @@ class ValidateTest(unittest.TestCase):
         for bad in ({"rg": []}, {"rg": [[31, 1]]}, {"rg": [[30, 0]]}, {"rg": [30]}, {"nu": 0}):
             self.assertTrue(mut(lambda d: d["recipes"]["100"].update(bad)), bad)
         self.assertTrue(mut(lambda d: d["materials"]["30"].update(vp=0)))
+        self.assertEqual(mut(lambda d: d["ritems"]["20"].update(vp=200)), [])
+        self.assertTrue(mut(lambda d: d["ritems"]["20"].update(vp=0)))
         self.assertTrue(mut(lambda d: d["recipes"]["100"].update(ic=0)))
         self.assertTrue(mut(lambda d: d["recipes"]["100"].update(ic="x")))
         self.assertTrue(mut(lambda d: d["recipes"]["100"].update(q=8)))

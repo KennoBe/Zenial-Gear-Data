@@ -1,8 +1,8 @@
 {
  "schema": 1,
- "revision": "10688ab670e1103e",
- "sha256": "10688ab670e1103e8033f28e584a2175a0977bb821daad9eeeef5427d1019e29",
- "bytes": 5019148,
+ "revision": "a0f3a498f3d65d70",
+ "sha256": "a0f3a498f3d65d70b64f0e2d45853459894c3c498140cbfeb3dfe8227eac7fcb",
+ "bytes": 5022141,
  "game": "1.60.1.71542",
  "counts": {
   "items": 12542,

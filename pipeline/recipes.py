@@ -167,6 +167,14 @@ def add_materials(recipes, tables, reagent_map, slots, vendor_price):
     return materials
 
 
+def add_vendor_prices(ritems, price):
+    """Adds `vp` to the recipe items a vendor sells (a source "vendor", limited stock included). `price(item)` is
+    the price of one piece in copper or 0."""
+    for iid, rec in ritems.items():
+        if any(s["t"] == "vendor" for s in rec.get("src", ())) and price(iid):
+            rec["vp"] = price(iid)
+
+
 def crafting_spells(tables, abilities, spell_names, spell_names_de, learn_level=None):
     """Spell id -> {"n", "de", "sk", "it", "lv", "auto"} for the crafting spells of the professions that the
     addon lists: thresholds set, a name that is no placeholder, and an enchantment or a created item.

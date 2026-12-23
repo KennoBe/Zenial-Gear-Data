@@ -29,7 +29,7 @@ SRC_KEYS = {
 SECTIONS = ("npcs", "objects", "quests", "zones", "instances", "factions", "skills", "sets", "items", "recipes", "ritems", "materials")
 RECIPE_KEYS = {"n", "de", "sk", "it", "lv", "au", "ri", "tr", "ic", "q", "y", "g", "rg", "nu", "sl", "c", "k", "s", "rl"}
 MATERIAL_KEYS = {"n", "de", "q", "ic", "vp"}
-RITEM_KEYS = {"n", "de", "q", "ic", "sk", "rk", "sp", "src"}
+RITEM_KEYS = {"n", "de", "q", "ic", "sk", "rk", "sp", "vp", "src"}
 MAX_TEACHERS_PER_SIDE = 4
 ITEM_KEYS = {"n", "de", "ic", "q", "il", "rl", "s", "c", "k", "cl", "ra", "b", "u", "set", "ar", "d", "st", "fx", "pd", "e", "src"}
 
@@ -170,6 +170,8 @@ def _check_recipes(d, rep):
             rep.err("%s: also in items" % where)
         if set(r) - RITEM_KEYS:
             rep.err("%s: unknown keys %s" % (where, sorted(set(r) - RITEM_KEYS)))
+        if "vp" in r and (type(r["vp"]) is not int or r["vp"] <= 0):
+            rep.err("%s: bad vp" % where)
         for key in ("n", "q", "sk", "sp"):
             if key not in r:
                 rep.err("%s: missing %s" % (where, key))
