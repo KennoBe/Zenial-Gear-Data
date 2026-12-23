@@ -144,7 +144,7 @@ A crafting spell is listed by the rule of the addon generator `_dev/tools/commun
 
 ### German names
 
-wago.tools does not always have German hotfix rows for a game build (for 1.60.1.71542 only English, Korean and Chinese imports exist). A name that only a hotfix adds or changes then has no German text in the game tables. The build takes it from the previous `data/gear.json` as long as the English name is the same. `pipeline.validate` refuses data where the share of items, recipes or ritems with `de` fell by more than 5 percent (relative) against the committed `data/gear.json`.
+wago.tools does not always have German hotfix rows for a game build (for 1.60.1.71542 only English, Korean and Chinese imports exist). A name that only a hotfix adds or changes then has no German text in the game tables. The build takes it from the previous `data/gear.json` as long as the English name is the same; `data/auction.json` gets its missing German names from these finished items and recipe items. `pipeline.validate` refuses data where the share of items, recipes or ritems with `de` fell by more than 5 percent (relative) against the committed `data/gear.json`.
 
 ### manifest
 

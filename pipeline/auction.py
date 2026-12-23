@@ -14,10 +14,17 @@ BIND_ON_PICKUP = 1
 QUEST_BOUND = 4
 
 
-def auction_items(tables):
+def german_names(*sections):
+    """item id -> (English, German) from finished records with "n" and "de". The build has already filled them
+    from the previous data where wago has no German hotfix rows."""
+    return {int(k): (r["n"], r["de"]) for s in sections for k, r in s.items() if r.get("de") and r.get("n")}
+
+
+def auction_items(tables, german=None):
     """item id -> row in COLUMNS order. Every item with a name in ItemSparse (hotfixes included) that is not
     bind on pickup or quest bound and not a test/placeholder item. Items without an Item row get class and
-    subclass 0."""
+    subclass 0. `german` (see german_names) fills a missing German name if the English one is the same."""
+    german = german or {}
     out = {}
     for iid, sp in tables.sparse.items():
         name = (sp.get("Display_lang") or "").strip()
@@ -27,6 +34,8 @@ def auction_items(tables):
             continue
         it = tables.item.get(iid) or {}
         de = ((tables.sparse_de.get(iid) or {}).get("Display_lang") or "").strip()
+        if not de and german.get(iid, ("",))[0] == name:
+            de = german[iid][1].strip()
         out[iid] = [
             name,
             de if de and de != name else None,
@@ -55,9 +64,9 @@ def manifest(game, data):
     return {"schema": SCHEMA, "revision": sha[:16], "sha256": sha, "bytes": len(data), "game": game}
 
 
-def write(tables, game, out_dir):
+def write(tables, game, out_dir, german=None):
     """Write auction.json and auction-manifest.json to `out_dir`. Returns (manifest, item count)."""
-    rows = auction_items(tables)
+    rows = auction_items(tables, german)
     data = render(game, rows).encode("utf-8")
     with open(os.path.join(out_dir, "auction.json"), "wb") as fh:
         fh.write(data)

@@ -45,6 +45,14 @@ class AuctionItemsTest(unittest.TestCase):
         self.assertIsNone(self.rows[2592][1])
         self.assertIsNone(self.rows[5001][1])
 
+    def test_missing_german_comes_from_the_finished_items(self):
+        german = auction.german_names({"5001": {"n": "Equip Thing", "de": "Ding"}, 5004: {"n": "Old Name", "de": "Alt"},
+                                       2589: {"n": "Linen Cloth", "de": "Anders"}, 2592: {"n": "Wool Cloth"}})
+        rows = auction.auction_items(tables(), german)
+        self.assertEqual(rows[5001][1], "Ding")
+        self.assertIsNone(rows[5004][1])  # renamed since: the old German name no longer fits
+        self.assertEqual(rows[2589][1], "Leinenstoff")
+
     def test_icon_falls_back_to_appearance_then_zero(self):
         self.assertEqual(self.rows[5001][2], 777)
         self.assertEqual(self.rows[2592][2], 0)
