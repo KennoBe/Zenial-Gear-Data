@@ -1,10 +1,11 @@
 # Zenial Gear Data
 
 A compact gear database for the game "WoW Forever" (Classic-style, level 1-60, client 1.60.1, wago product `wowf`).
-A small pipeline builds it every day from open sources and publishes two files:
+A small pipeline builds it every day from open sources and publishes these files:
 
 - `data/manifest.json` - revision, hash, size, counts and the source versions
 - `data/gear.json` - items, where they come from, and the NPCs, objects, quests and zones they reference
+- `data/auction.json` and `data/auction-manifest.json` - names of the items the auction house can hold
 
 Both files are loaded over HTTPS by the ZENIAL Companion. They contain no timestamps, so unchanged data never creates a commit.
 
@@ -149,6 +150,14 @@ wago.tools does not always have German hotfix rows for a game build (for 1.60.1.
 
 `schema`, `revision` (first 16 hex digits of the SHA-256 of `gear.json`), `sha256`, `bytes`, `game`, `counts` (`items`, `estimated`, `withSource`, `withoutSource`, `q2to5`, `recipes`, `ritems`, ...), `sources` (name, url, license, version).
 
+### data/auction.json
+
+Names of everything that can be on offer in the auction house, for the auction page of the ZENIAL Companion. `data/auction-manifest.json` describes it (schema, revision, sha256, bytes, game). One item per line, sorted by id:
+
+`"2589":["Linen Cloth","Leinenstoff",132889,1,7,5,0,0,13]` = name (English), name (German, null when equal or missing), icon file id, quality, item class, subclass, inventory type, required level, vendor price in copper.
+
+It holds every named item of `ItemSparse` (hotfixes included) that is not bound on pickup or to a quest.
+
 ## Corrections by hand
 
 - `overrides/sources.json`: additional sources, `{"<item id>": [{"t": "quest", "id": 1}]}`
@@ -181,7 +190,7 @@ The build is deterministic: the same sources produce byte-identical files.
 
 ## Automation
 
-`.github/workflows/update.yml` runs daily: tests, build, validate, and only if `data/` or `overrides/items.json` changed it commits as `github-actions[bot]`. The hotfixes are kept in the Actions cache between runs. Reading all hotfixes of a new game build can take more than one run: with `HOTFIX_TIME_BUDGET` (seconds) the build stops in time, keeps the pages read so far and exits with code 75; the next run goes on, and nothing is built or committed before all pages are read.
+`.github/workflows/update.yml` runs daily: tests, build, validate, and only if `data/` (all four files) or `overrides/items.json` changed it commits as `github-actions[bot]`. The hotfixes are kept in the Actions cache between runs. Reading all hotfixes of a new game build can take more than one run: with `HOTFIX_TIME_BUDGET` (seconds) the build stops in time, keeps the pages read so far and exits with code 75; the next run goes on, and nothing is built or committed before all pages are read.
 
 ## Known limits
 

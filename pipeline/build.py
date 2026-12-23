@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-from . import fetch, items as itemlib, recipes as recipelib, sources
+from . import auction, fetch, items as itemlib, recipes as recipelib, sources
 
 SCHEMA = 1
 ROOT = fetch.ROOT
@@ -211,6 +211,9 @@ def build(build_id=None, offline=False, out_dir=None):
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "gear.json"), "wb") as fh:
         fh.write(data)
+
+    amanifest, acount = auction.write(tables, build_id, out_dir)
+    print("auction.json items:", acount, "bytes:", amanifest["bytes"])
 
     q25 = [i for i, r in items.items() if 2 <= r["q"] <= 5]
     counts = {

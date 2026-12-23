@@ -75,6 +75,7 @@ jobs:
         if: steps.data.outputs.complete == 'true'
         run: python -m pipeline.validate
 
+      # data/ holds gear.json, manifest.json, auction.json and auction-manifest.json; all are committed together.
       - name: Commit changes
         if: steps.data.outputs.complete == 'true'
         run: |
