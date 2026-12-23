@@ -154,7 +154,7 @@ wago.tools does not always have German hotfix rows for a game build (for 1.60.1.
 
 Names of everything that can be on offer in the auction house, for the auction page of the ZENIAL Companion. `data/auction-manifest.json` describes it (schema, revision, sha256, bytes, game). One item per line, sorted by id:
 
-`"2589":["Linen Cloth","Leinenstoff",132889,1,7,5,0,0,13]` = name (English), name (German, null when equal or missing), icon file id, quality, item class, subclass, inventory type, required level, vendor price in copper.
+`"2589":["Linen Cloth","Leinenstoff",132889,1,7,5,0,0,13]` = name (English), name (German, null when equal or missing), icon file id, quality, item class, subclass, inventory type, required level, vendor price in copper. The vendor price is the stored one only for items flagged as fixed price; for other equipment the game computes it, and `pipeline/prices.py` does the same (from the tables `ImportPrice*`, `ItemPriceBase` and `ItemClass`).
 
 It holds every named item of `ItemSparse` (hotfixes included) that is not bound on pickup or to a quest.
 

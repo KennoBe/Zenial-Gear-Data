@@ -20,10 +20,11 @@ def german_names(*sections):
     return {int(k): (r["n"], r["de"]) for s in sections for k, r in s.items() if r.get("de") and r.get("n")}
 
 
-def auction_items(tables, german=None):
+def auction_items(tables, german=None, prices=None):
     """item id -> row in COLUMNS order. Every item with a name in ItemSparse (hotfixes included) that is not
     bind on pickup or quest bound and not a test/placeholder item. Items without an Item row get class and
-    subclass 0. `german` (see german_names) fills a missing German name if the English one is the same."""
+    subclass 0. `german` (see german_names) fills a missing German name if the English one is the same.
+    `prices` (prices.VendorPrices) gives the vendor price; without it the stored one is used."""
     german = german or {}
     out = {}
     for iid, sp in tables.sparse.items():
@@ -45,7 +46,7 @@ def auction_items(tables, german=None):
             itemlib._i(it.get("SubclassID")),
             itemlib._i(sp["InventoryType"]),
             itemlib._i(sp["RequiredLevel"]),
-            itemlib._i(sp["SellPrice"]),
+            prices.sell(sp, it) if prices else itemlib._i(sp["SellPrice"]),
         ]
     return out
 
@@ -64,9 +65,9 @@ def manifest(game, data):
     return {"schema": SCHEMA, "revision": sha[:16], "sha256": sha, "bytes": len(data), "game": game}
 
 
-def write(tables, game, out_dir, german=None):
+def write(tables, game, out_dir, german=None, prices=None):
     """Write auction.json and auction-manifest.json to `out_dir`. Returns (manifest, item count)."""
-    rows = auction_items(tables, german)
+    rows = auction_items(tables, german, prices)
     data = render(game, rows).encode("utf-8")
     with open(os.path.join(out_dir, "auction.json"), "wb") as fh:
         fh.write(data)

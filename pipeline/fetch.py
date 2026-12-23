@@ -77,6 +77,11 @@ WAGO_TABLES = {
     "ItemSet": ["enUS", "deDE"],
 }
 
+# Tables of the vendor price (pipeline/prices.py), in the order VendorPrices takes them.
+PRICE_TABLES = ("ImportPriceArmor", "ImportPriceQuality", "ImportPriceShield", "ImportPriceWeapon", "ItemPriceBase",
+                "ItemClass")
+WAGO_TABLES.update({table: ["enUS"] for table in PRICE_TABLES})
+
 
 class FetchError(RuntimeError):
     pass
