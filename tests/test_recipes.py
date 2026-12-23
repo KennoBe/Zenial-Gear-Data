@@ -96,6 +96,24 @@ class CraftingSpellTest(unittest.TestCase):
         self.assertEqual((got[1]["lv"], got[2]["lv"]), (75, 0))
 
 
+class MaterialsTest(unittest.TestCase):
+    def test_reagents_count_slot_and_materials(self):
+        rg = {"SpellID": "1"}
+        for i in range(8):
+            rg["Reagent_%d" % i], rg["ReagentCount_%d" % i] = {0: ("20", "2"), 1: ("21", "1")}.get(i, ("0", "0"))
+        self.assertEqual(R.reagents([rg]), {1: [[20, 2], [21, 1]]})
+        eq = [{"SpellID": str(s), "EquippedItemClass": str(c), "EquippedItemInvTypes": str(t), "EquippedItemSubclass": str(sub)}
+              for s, c, t, sub in ((1, 2, 0, 1378), (2, 2, 0, 189939), (3, 4, 1048608, 31), (4, 4, 0, 64), (5, 4, 512, 30), (6, -1, 0, 0))]
+        self.assertEqual(R.enchant_slots(eq), {1: 17, 2: 13, 3: 5, 4: 14, 5: 9})
+        made = dict(eff(1, 24, item=10), EffectBasePointsF="5")
+        t = tables(effects=[made, eff(2, 53)], sparse={20: ("Cloth", 0), 10: ("Bag", 0)}, item={20: 7, 21: 7, 10: 4}, icons={20: 7, 21: 8})
+        t.sparse[10]["RequiredLevel"] = "8"
+        recipes = {1: {"n": "A", "it": 10}, 2: {"n": "B"}}
+        got = R.add_materials(recipes, t, {1: [[20, 2], [21, 1]]}, {2: 9}, lambda i: 100 if i == 20 else None)
+        self.assertEqual(recipes, {1: {"n": "A", "it": 10, "rg": [[20, 2], [21, 1]], "nu": 5, "c": 4, "k": 0, "rl": 8}, 2: {"n": "B", "sl": 9}})
+        self.assertEqual(got, {20: {"n": "Cloth", "q": 1, "ic": 7, "vp": 100}, 21: {"ic": 8}})
+
+
 class IconQualityTest(unittest.TestCase):
     def test_icon_quality_and_colour_steps(self):
         ab = R.profession_abilities([sla(1, 1, 171, 50, high=125, low=100), sla(2, 2, 333, 1, high=60),
@@ -172,8 +190,9 @@ class TrainerTest(unittest.TestCase):
 def good():
     return {"schema": 1, "game": "x", "npcs": {"5": {"n": "T", "f": "A"}, "6": {"n": "V"}}, "objects": {}, "quests": {},
             "zones": {}, "instances": {}, "factions": {}, "skills": {"171": {"n": "Alchemy"}}, "sets": {}, "items": {},
-            "recipes": {"100": {"n": "A", "sk": 171, "it": 10, "lv": 5, "au": 1, "ri": [20], "tr": [5]}},
-            "ritems": {"20": {"n": "R", "q": 1, "sk": 171, "rk": 5, "sp": 100, "src": [{"t": "vendor", "id": 6}]}}}
+            "recipes": {"100": {"n": "A", "sk": 171, "it": 10, "c": 0, "k": 1, "lv": 5, "au": 1, "ri": [20], "tr": [5]}},
+            "ritems": {"20": {"n": "R", "q": 1, "sk": 171, "rk": 5, "sp": 100, "src": [{"t": "vendor", "id": 6}]}},
+            "materials": {"30": {"n": "M", "vp": 4}}}
 
 
 class ValidateTest(unittest.TestCase):
@@ -195,6 +214,10 @@ class ValidateTest(unittest.TestCase):
         d["recipes"]["100"].update(ic=5, q=3, y=10, g=20)
         d["skills"]["171"]["ic"] = 9
         self.assertEqual(self.errors(d), [])
+        self.assertEqual(mut(lambda d: d["recipes"]["100"].update(rg=[[30, 2]], nu=5)), [])
+        for bad in ({"rg": []}, {"rg": [[31, 1]]}, {"rg": [[30, 0]]}, {"rg": [30]}, {"nu": 0}):
+            self.assertTrue(mut(lambda d: d["recipes"]["100"].update(bad)), bad)
+        self.assertTrue(mut(lambda d: d["materials"]["30"].update(vp=0)))
         self.assertTrue(mut(lambda d: d["recipes"]["100"].update(ic=0)))
         self.assertTrue(mut(lambda d: d["recipes"]["100"].update(ic="x")))
         self.assertTrue(mut(lambda d: d["recipes"]["100"].update(q=8)))

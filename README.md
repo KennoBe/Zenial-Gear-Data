@@ -125,8 +125,14 @@ Crafting recipes of the professions Alchemy (171), Blacksmithing (164), Enchanti
 | `q` | quality of the made item (ItemSparse `OverallQualityID`, 0-7); missing for enchantments and items only known to Item |
 | `y` | skill level from which the recipe is yellow (SkillLineAbility `TrivialSkillLineRankLow`); missing if 0 |
 | `g` | skill level from which it is grey (`TrivialSkillLineRankHigh`) |
+| `rg` | materials of one cast as `[item id, count]` (SpellReagents), item ids are keys of `materials` |
+| `nu` | how many items one cast makes; missing if 1 |
+| `c`, `k`, `s`, `rl` | class, subclass, inventory type and required level of the made item, as for items |
+| `sl` | for enchantments: inventory type of the item it goes on (SpellEquippedItems), 13 any weapon, 17 two-handed weapon |
 
 Difficulty colours: orange from `lv` (or from the start if missing), yellow from `y`, green between `y` and `g`, grey from `g`. `lv` is the learn level from trainers and recipe items and can lie above `y` for some recipes.
+
+`materials` is keyed by item id: `n`, `de`, `q`, `ic` as for items (a material the game tables do not name has no `n`), and `vp`, the price in copper of one piece at a vendor with unlimited stock (vmangos vendors, for newer items Questie; price from ItemSparse, rounded up).
 
 `ritems` is keyed by the item id of the recipe item:
 

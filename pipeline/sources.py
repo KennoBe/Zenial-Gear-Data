@@ -98,6 +98,10 @@ class VM:
         self.vendor_tpl = collections.defaultdict(set)
         for r in conn.execute("SELECT entry, item FROM npc_vendor_template"):
             self.vendor_tpl[r["entry"]].add(r["item"])
+        # items some vendor sells without a limit; `vendor_items` are all items vmangos vendors sell
+        vendor_rows = [r for tab in ("npc_vendor", "npc_vendor_template") for r in conn.execute("SELECT item, maxcount FROM %s" % tab)]
+        self.vendor_items = {r["item"] for r in vendor_rows}
+        self.vendor_unlimited = {r["item"] for r in vendor_rows if not r["maxcount"]}
         teaches = self._teaches(conn)
         self.learn_level = self._learn_levels(conn, teaches)
         self.trainers = self._trainers(conn, teaches)

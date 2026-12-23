@@ -68,6 +68,8 @@ WAGO_TABLES = {
     "SpellMisc": ["enUS"],
     "SpellDuration": ["enUS"],
     "SkillLineAbility": ["enUS"],
+    "SpellReagents": ["enUS"],
+    "SpellEquippedItems": ["enUS"],
     "SkillLine": ["enUS", "deDE"],
     "AreaTable": ["enUS", "deDE"],
     "UiMap": ["enUS"],

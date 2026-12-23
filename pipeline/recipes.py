@@ -88,6 +88,85 @@ def _result(tables, spell):
     return (0, True) if enchant else (item, False)
 
 
+def reagents(rows):
+    """SpellReagents rows -> {spell: [[item, count], ...]} in the order of the game."""
+    out = {}
+    for r in rows:
+        found = [[_i(r["Reagent_%d" % i]), _i(r["ReagentCount_%d" % i])] for i in range(8)]
+        found = [pair for pair in found if pair[0] > 0 and pair[1] > 0]
+        if found:
+            out[_i(r["SpellID"])] = found
+    return out
+
+
+TWO_HANDED = 1 << 1 | 1 << 5 | 1 << 6 | 1 << 8 | 1 << 10  # weapon subclasses: axe, mace, polearm, sword, staff
+SLOT_WEAPON, SLOT_SHIELD, SLOT_TWO_HANDED, SLOT_ROBE, SLOT_CHEST = 13, 14, 17, 20, 5
+
+
+def enchant_slots(rows):
+    """SpellEquippedItems rows -> {spell: inventory type the enchantment goes on} (13 any weapon, 17 two-handed)."""
+    out = {}
+    for r in rows:
+        item_class, types, subs = _i(r["EquippedItemClass"]), _i(r["EquippedItemInvTypes"]), _i(r["EquippedItemSubclass"])
+        slot = 0
+        if item_class == 2:
+            slot = SLOT_TWO_HANDED if subs > 0 and not subs & ~TWO_HANDED else SLOT_WEAPON
+        elif item_class == 4 and types > 0:
+            slot = (types & -types).bit_length() - 1
+        elif item_class == 4 and subs == 1 << 6:
+            slot = SLOT_SHIELD
+        if slot:
+            out[_i(r["SpellID"])] = SLOT_CHEST if slot == SLOT_ROBE else slot
+    return out
+
+
+def made_count(tables, spell, item):
+    """How many of `item` one cast makes (at least 1)."""
+    for e in tables.spell_effects.get(spell, ()):
+        if _i(e["Effect"]) == EFFECT_CREATE_ITEM and _i(e["EffectItemType"]) == item:
+            return max(1, _i(e.get("EffectBasePointsF")))
+    return 1
+
+
+def add_materials(recipes, tables, reagent_map, slots, vendor_price):
+    """Adds `rg`, `nu`, `sl` and the kind of the made item (`c`, `k`, `s`, `rl`) to the recipes and returns the materials: item id -> {"n","de","q","ic","vp"}.
+    `vendor_price(item)` is the price of one piece at a vendor with unlimited stock, or None."""
+    materials = {}
+    for spell, rec in recipes.items():
+        if reagent_map.get(spell):
+            rec["rg"] = reagent_map[spell]
+        if "it" in rec:
+            count = made_count(tables, spell, rec["it"])
+            if count > 1:
+                rec["nu"] = count
+            made, sparse = tables.item.get(rec["it"]) or {}, tables.sparse.get(rec["it"]) or {}
+            rec["c"], rec["k"] = _i(made.get("ClassID")), _i(made.get("SubclassID"))
+            for key, value in (("s", sparse.get("InventoryType")), ("rl", sparse.get("RequiredLevel"))):
+                if _i(value) > 0:
+                    rec[key] = _i(value)
+        elif spell in slots:
+            rec["sl"] = slots[spell]
+        for item, _ in rec.get("rg", ()):
+            if item in materials:
+                continue
+            out = {}
+            sparse = tables.sparse.get(item)
+            if sparse is not None:
+                out["n"] = (sparse["Display_lang"] or "").strip()
+                de = ((getattr(tables, "sparse_de", None) or {}).get(item) or {}).get("Display_lang")
+                if de and de.strip() != out["n"]:
+                    out["de"] = de.strip()
+                out["q"] = _i(sparse["OverallQualityID"])
+            icon = _item_icon(tables, item)
+            if icon > 0:
+                out["ic"] = icon
+            price = vendor_price(item)
+            if price:
+                out["vp"] = price
+            materials[item] = out
+    return materials
+
+
 def crafting_spells(tables, abilities, spell_names, spell_names_de, learn_level=None):
     """Spell id -> {"n", "de", "sk", "it", "lv", "auto"} for the crafting spells of the professions that the
     addon lists: thresholds set, a name that is no placeholder, and an enchantment or a created item.

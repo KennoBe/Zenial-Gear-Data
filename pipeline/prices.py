@@ -40,6 +40,13 @@ class VendorPrices:
             return None
         return "Armor", float(row[ARMOR_COLUMN.get(subclass, "ClothModifier")])
 
+    @staticmethod
+    def buy(sparse):
+        """What one piece costs at a vendor, in copper (rounded up), or 0. Only for items with a fixed price."""
+        if sparse is None or not _i(sparse["Flags_1"]) & FIXED_PRICE:
+            return 0
+        return math.ceil(_i(sparse["BuyPrice"]) / max(1, _i(sparse["VendorStackCount"])))
+
     def sell(self, sparse, item):
         stored = _i(sparse["SellPrice"])
         if _i(sparse["Flags_1"]) & FIXED_PRICE:

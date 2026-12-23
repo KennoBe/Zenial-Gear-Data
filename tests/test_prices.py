@@ -28,6 +28,10 @@ class VendorPriceTest(unittest.TestCase):
         self.assertEqual(PRICES.sell(row(Flags_1="16388"), WEAPON), 28348)
         self.assertEqual(PRICES.sell(row(Flags_1="-2147459068"), WEAPON), 28348)
 
+    def test_buy_price_of_one_piece(self):
+        vial = row(Flags_1="16384", BuyPrice="2500", VendorStackCount="5")
+        self.assertEqual([VendorPrices.buy(vial), VendorPrices.buy(row(BuyPrice="9", VendorStackCount="1")), VendorPrices.buy(None)], [500, 0, 0])
+
     def test_robe_counts_as_chest(self):
         self.assertEqual(PRICES.sell(row(InventoryType="20"), LEATHER), PRICES.sell(row(InventoryType="5"), LEATHER))
 
