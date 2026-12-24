@@ -156,6 +156,7 @@ def build(build_id=None, offline=False, out_dir=None):
             if icon:
                 rec["ic"] = icon
         print("items:", len(items), "of which estimated:", len(estimated))
+        raidloot.add_tier_pieces(raid_loot[0], items, tables.sparse, itemlib.build_sets(tables, items))
         questie = sources.Questie(q_dir)
         vm = sources.VM(conn)
         abilities = recipelib.profession_abilities(fetch.read_csv(build_id, "SkillLineAbility"))

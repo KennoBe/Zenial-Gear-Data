@@ -57,6 +57,16 @@ class LoadTest(unittest.TestCase):
         with self.assertRaises(FetchError):
             raidloot.load({2981: "e(9, { i(1) })"}, rows((3337, 2981, "Bandalar")), [])
 
+    def test_tier_pieces_name_the_boss_of_their_token(self):
+        drops = {279024: {250079}, 279025: {250079}}
+        items = {1: {"set": 2098, "cl": 128, "s": 20}, 2: {"set": 2098, "cl": 128, "s": 1}, 3: {"set": 2098, "cl": 128, "s": 7},
+                 4: {"set": 2097, "cl": 128, "s": 5}, 5: {"set": 2099, "cl": 8, "s": 5},
+                 6: {"set": 2098, "cl": 128, "s": 5}}
+        sets = {2097: {"items": [4]}, 2098: {"items": [1, 2, 3]}, 2099: {"items": [5]}}  # 6 is crafted
+        sparse = {279024: {"AllowableClass": "1156"}, 279025: {"AllowableClass": "18"}, 279031: {"AllowableClass": "1156"}}
+        raidloot.add_tier_pieces(drops, items, sparse, sets)
+        self.assertEqual({i: drops.get(i) for i in items}, {1: {250079}, 2: {10184}, 3: None, 4: None, 5: None, 6: None})
+
     def test_every_boss_npc_is_used_once(self):
         npcs = [npc for npc, _callers in raidloot.BOSSES.values()]
         self.assertEqual((len(npcs), len(set(npcs))), (22, 22))

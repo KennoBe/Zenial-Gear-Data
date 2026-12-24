@@ -42,6 +42,13 @@ BOSSES = {
     3491: (259867, ()),
 }
 
+# Tier 1: a boss drops a token, and a quest in Mount Hyjal exchanges it for the piece of the same slot.
+# first token of a slot (the Warden's, then the Sentinel's and the Harbinger's) -> inventory types of the pieces
+TIER_TOKENS = {279024: (5, 20), 279028: (3,), 279031: (1,), 279034: (10,), 279037: (7,), 279040: (8,)}
+TIER_SETS = range(2098, 2116)
+ONYXIA = 10184
+ONYXIA_TOKENS = (279031, 279032, 279033)  # the helms; her file is not read
+
 # comments and strings are skipped, a call is noted with its name and first number, brackets give the nesting
 _TOKEN = re.compile(r"--\[(=*)\[.*?\]\1\]|--[^\n]*|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'"
                     r"|(?P<call>[A-Za-z_]\w*)\s*\(\s*(?P<id>\d+)?|(?P<open>\()|(?P<close>\))", re.S)
@@ -89,3 +96,20 @@ def load(texts, encounters, encounters_de):
             for item in loot:
                 drops.setdefault(item, set()).add(npc)
     return drops, npcs
+
+
+def add_tier_pieces(drops, items, sparse, sets):
+    """Give the pieces of the tier sets the bosses that drop their token. The game tables say which classes
+    can use a token (ItemSparse AllowableClass); a piece belongs to the token of its slot and class.
+    `sets` is the result of items.build_sets: crafted pieces carry the set id, too, but are not listed in the set."""
+    listed = {iid for sid in TIER_SETS for iid in (sets.get(sid) or {}).get("items", ())}
+    pieces = [(iid, items[iid]) for iid in sorted(listed) if items[iid].get("cl")]
+    for first, slots in TIER_TOKENS.items():
+        for token in range(first, first + 3):
+            bosses = {ONYXIA} if token in ONYXIA_TOKENS else drops.get(token)
+            if not bosses or token not in sparse:
+                continue
+            classes = _i(sparse[token]["AllowableClass"])
+            for iid, r in pieces:
+                if r["s"] in slots and r["cl"] & classes == r["cl"]:
+                    drops.setdefault(iid, set()).update(bosses)

@@ -96,7 +96,7 @@ Sources in `src`:
 
 At most 8 drops, 8 objects and 8 containers are kept per item, highest chance first.
 
-Boss loot of Hyjal Summit and The Barrow Deeps comes from AllTheThings (`pipeline/raidloot.py`) and is read anew by every build. One NPC stands for each encounter, also where several fight or a chest holds the loot (the Council of Thorns, the Cache of the Warden of Sonya Darkhallow). Its name is the one of the encounter in the game tables (`DungeonEncounter`). These drops have no `p`; loot of other enemies in the raids is not included. If an encounter has no loot in the file any more, the build stops instead of losing it.
+Boss loot of Hyjal Summit and The Barrow Deeps comes from AllTheThings (`pipeline/raidloot.py`) and is read anew by every build. One NPC stands for each encounter, also where several fight or a chest holds the loot (the Council of Thorns, the Cache of the Warden of Sonya Darkhallow). Its name is the one of the encounter in the game tables (`DungeonEncounter`). These drops have no `p`; loot of other enemies in the raids is not included. The pieces of the tier 1 sets (item sets 2098 to 2115) name the boss that drops their token; the token is exchanged for the piece by a quest in Mount Hyjal. If an encounter has no loot in the file any more, the build stops instead of losing it.
 
 ### classes
 
