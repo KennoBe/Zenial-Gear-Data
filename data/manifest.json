@@ -1,23 +1,23 @@
 {
  "schema": 1,
- "revision": "a0f3a498f3d65d70",
- "sha256": "a0f3a498f3d65d70b64f0e2d45853459894c3c498140cbfeb3dfe8227eac7fcb",
- "bytes": 5022141,
- "game": "1.60.1.71542",
+ "revision": "504ecf4dfa967c86",
+ "sha256": "504ecf4dfa967c86c2a63f56e5ac97bc7f5f32099a4b787c025d4de1b256fed0",
+ "bytes": 5039137,
+ "game": "1.60.1.71619",
  "counts": {
-  "items": 12542,
-  "estimated": 719,
-  "withSource": 9699,
-  "withoutSource": 2843,
-  "q2to5": 11371,
-  "q2to5WithSource": 8870,
-  "q2to5WithoutSource": 2501,
-  "npcs": 2522,
+  "items": 12547,
+  "estimated": 718,
+  "withSource": 10125,
+  "withoutSource": 2422,
+  "q2to5": 11376,
+  "q2to5WithSource": 9296,
+  "q2to5WithoutSource": 2080,
+  "npcs": 2544,
   "objects": 102,
   "quests": 1174,
   "sets": 237,
-  "hotfixed": 7972,
-  "byHand": 450,
+  "hotfixed": 7979,
+  "byHand": 469,
   "recipes": 2470,
   "ritems": 1812,
   "materials": 583,
@@ -25,7 +25,8 @@
   "recipesWithQuality": 2034,
   "recipesWithMaterials": 2470,
   "recipesWithYellowGrey": 2470,
-  "withGerman": 12472,
+  "withGerman": 12476,
+  "raidLoot": 411,
   "itemsWithProcDps": 203
  },
  "sources": [
@@ -33,25 +34,31 @@
    "name": "wago.tools (game tables, product wowf)",
    "url": "https://wago.tools/db2",
    "license": "game data, see README",
-   "version": "1.60.1.71542"
+   "version": "1.60.1.71619"
   },
   {
    "name": "wago.tools (hotfixes, product wowf)",
    "url": "https://wago.tools/hotfixes",
    "license": "game data, see README",
-   "version": "89107f92e813160e"
+   "version": "dedf045f6ac2dba9"
   },
   {
    "name": "Questie/QuestieDB (data/Forever)",
    "url": "https://github.com/Questie/QuestieDB",
    "license": "GPL-3.0",
-   "version": "d878530d1ccbbe1a7f01022f3b7b67075cdf6534"
+   "version": "3bd0486064a863693426063ba1079a42c31c8cbb"
   },
   {
    "name": "vmangos/core (db_latest, db-sqlite)",
    "url": "https://github.com/vmangos/core/releases/tag/db_latest",
    "license": "GPL-2.0-or-later",
-   "version": "89a0aef"
+   "version": "a69907e"
+  },
+  {
+   "name": "AllTheThings (dungeons & raids of Forever)",
+   "url": "https://github.com/ATTWoWAddon/AllTheThings",
+   "license": "MIT",
+   "version": "fe9ef35d65fa+10d3470c6e25"
   }
  ]
 }
