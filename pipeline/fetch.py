@@ -33,6 +33,8 @@ MAX_HOTFIX_PAGE_BYTES = 4 * 1024 * 1024
 MAX_HOTFIX_PAGES = 20000
 QUESTIE_REPO = "Questie/QuestieDB"
 QUESTIE_FILES = ["foreverItemDB.lua", "foreverNpcDB.lua", "foreverObjectDB.lua", "foreverQuestDB.lua"]
+ATT_REPO = "ATTWoWAddon/AllTheThings"
+ATT_FOLDER = ".contrib/.db/forever/dungeons & raids/"
 VMANGOS_RELEASE_URL = "https://api.github.com/repos/vmangos/core/releases/tags/db_latest"
 
 MAX_CSV_BYTES = 80 * 1024 * 1024
@@ -77,6 +79,7 @@ WAGO_TABLES = {
     "Map": ["enUS", "deDE"],
     "Faction": ["enUS", "deDE"],
     "ItemSet": ["enUS", "deDE"],
+    "DungeonEncounter": ["enUS", "deDE"],
 }
 
 # Tables of the vendor price (pipeline/prices.py), in the order VendorPrices takes them.
@@ -395,6 +398,35 @@ def fetch_questie(offline=False):
             url = "https://raw.githubusercontent.com/%s/%s/data/Forever/%s" % (QUESTIE_REPO, sha, name)
             _write(path, _get(url, MAX_LUA_BYTES))
     return folder, sha
+
+
+def fetch_att(files, offline=False):
+    """Return ({key: file text}, version) for `files` (key -> name in the AllTheThings folder of dungeons and raids).
+    Files are cached per commit that last changed them; the version changes only when one of the files does."""
+    base = os.path.join(CACHE, "att")
+    texts, shas = {}, []
+    for key, name in sorted(files.items()):
+        path = ATT_FOLDER + name
+        if offline:
+            cached = [s for s in (os.listdir(base) if os.path.isdir(base) else [])
+                      if os.path.exists(os.path.join(base, s, name))]
+            if not cached:
+                raise FetchError("offline and no AllTheThings cache for " + name)
+            sha = max(cached, key=lambda s: os.path.getmtime(os.path.join(base, s, name)))
+        else:
+            url = "https://api.github.com/repos/%s/commits?per_page=1&path=%s" % (ATT_REPO, urllib.parse.quote(path))
+            commits = json.loads(_get(url, 5 << 20, "application/vnd.github+json").decode("utf-8"))
+            sha = commits[0]["sha"] if commits else ""
+            if not re.fullmatch(r"[0-9a-f]{40}", sha):
+                raise FetchError("no AllTheThings commit for " + name)
+        local = os.path.join(base, sha, name)
+        if not os.path.exists(local):
+            _write(local, _get("https://raw.githubusercontent.com/%s/%s/%s" % (ATT_REPO, sha, urllib.parse.quote(path)),
+                               MAX_LUA_BYTES))
+        with open(local, "r", encoding="utf-8") as fh:
+            texts[key] = fh.read()
+        shas.append(sha[:12])
+    return texts, "+".join(shas)
 
 
 def fetch_vmangos(offline=False):

@@ -363,7 +363,7 @@ def _check_regression(m, rep):
     old = _committed_counts()
     if not old:
         return
-    for key in ("items", "withSource", "recipes", "ritems", "materials"):  # the last two only once the committed manifest has them
+    for key in ("items", "withSource", "recipes", "ritems", "materials", "raidLoot"):  # the later ones only once the committed manifest has them
         before, now = old.get(key), m["counts"].get(key)
         if before and now is not None and now < before * (1 - MAX_DROP_PERCENT / 100.0):
             rep.err("%s dropped from %d to %d (more than %.0f %%)" % (key, before, now, MAX_DROP_PERCENT))

@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-from . import auction, fetch, items as itemlib, prices as pricelib, recipes as recipelib, sources
+from . import auction, fetch, items as itemlib, prices as pricelib, raidloot, recipes as recipelib, sources
 
 SCHEMA = 1
 ROOT = fetch.ROOT
@@ -136,6 +136,9 @@ def build(build_id=None, offline=False, out_dir=None):
     previous = load_previous(out_dir)
     q_dir, q_sha = fetch.fetch_questie(offline=offline)
     vm_path, vm_tag = fetch.fetch_vmangos(offline=offline)
+    att_texts, att_version = fetch.fetch_att(raidloot.FILES, offline=offline)
+    raid_loot = raidloot.load(att_texts, fetch.read_csv(build_id, "DungeonEncounter"),
+                              fetch.read_csv(build_id, "DungeonEncounter", "deDE"))
 
     tables = itemlib.Tables(build_id)
     conn = fetch.open_sqlite_readonly(vm_path)
@@ -164,7 +167,7 @@ def build(build_id=None, offline=False, out_dir=None):
         src, npcs, objs, quests, zones, instances, factions, skills, hand = sources.gather(
             tables, items, questie, vm, vm_rows, load_overrides("sources"), load_overrides("npcs"), load_hand_items(),
             extra_items=ritems, trainers={s: vm.trainers[s] for s in spells if s in vm.trainers}, teachers=teachers,
-            extra_skills=recipelib.PROFESSIONS)
+            extra_skills=recipelib.PROFESSIONS, raid_loot=raid_loot)
     finally:
         conn.close()
 
@@ -248,6 +251,7 @@ def build(build_id=None, offline=False, out_dir=None):
         "recipesWithMaterials": sum(1 for r in recipes.values() if "rg" in r),
         "recipesWithYellowGrey": sum(1 for r in recipes.values() if "y" in r and "g" in r),
         "withGerman": sum(1 for r in items.values() if r.get("de")),
+        "raidLoot": sum(1 for r in items.values() if any(s["t"] == "drop" and s["id"] in raid_loot[1] for s in r.get("src", ()))),
         "itemsWithProcDps": sum(1 for r in items.values() if "pd" in r),
     }
     sha = hashlib.sha256(data).hexdigest()
@@ -267,6 +271,8 @@ def build(build_id=None, offline=False, out_dir=None):
              "license": "GPL-3.0", "version": q_sha},
             {"name": "vmangos/core (db_latest, db-sqlite)", "url": "https://github.com/vmangos/core/releases/tag/db_latest",
              "license": "GPL-2.0-or-later", "version": vm_tag},
+            {"name": "AllTheThings (dungeons & raids of Forever)", "url": "https://github.com/ATTWoWAddon/AllTheThings",
+             "license": "MIT", "version": att_version},
         ],
     }
     with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8", newline="\n") as fh:

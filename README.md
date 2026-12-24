@@ -19,6 +19,7 @@ This project is not affiliated with or endorsed by Blizzard Entertainment. World
 | [wago.tools hotfixes](https://wago.tools/hotfixes) (product `wowf`, table `ItemSparse`) | items that reach the game only as hotfixes (new items, changed values); they replace the rows of the game tables | game data, read 25 rows per page with 1 s between pages; imports of other locales than `enUS` and `deDE` are stepped over; the row of the latest push wins; after the first run of a build only the new rows |
 | [Questie/QuestieDB](https://github.com/Questie/QuestieDB) `data/Forever/*.lua` | Forever quests, NPC/object spawns and levels, vendor and drop hints | the Questie team allows copies under GPL-3.0 terms, see its [LICENSE.md](https://github.com/Questie/QuestieDB/blob/master/LICENSE.md) |
 | [vmangos/core](https://github.com/vmangos/core/releases/tag/db_latest) release `db_latest`, asset `db-sqlite-*.zip` | loot tables with chances, vendors, trainers, quest rewards, German NPC/quest names, Classic item templates for items missing in the game tables | GPL-2.0-or-later |
+| [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) `.contrib/.db/forever/dungeons & raids/` | boss loot of Hyjal Summit and The Barrow Deeps | MIT, see `THIRD-PARTY-NOTICES.md` |
 
 This repository is licensed under GPL-3.0 (see `LICENSE`).
 
@@ -94,6 +95,8 @@ Sources in `src`:
 | `{t:"rep", f, lv}` | requires reputation with faction `f`, `lv` is the game's reputation rank (3 neutral, 4 friendly, 5 honored, 6 revered, 7 exalted) |
 
 At most 8 drops, 8 objects and 8 containers are kept per item, highest chance first.
+
+Boss loot of Hyjal Summit and The Barrow Deeps comes from AllTheThings (`pipeline/raidloot.py`) and is read anew by every build. One NPC stands for each encounter, also where several fight or a chest holds the loot (the Council of Thorns, the Cache of the Warden of Sonya Darkhallow). Its name is the one of the encounter in the game tables (`DungeonEncounter`). These drops have no `p`; loot of other enemies in the raids is not included. If an encounter has no loot in the file any more, the build stops instead of losing it.
 
 ### classes
 
@@ -175,6 +178,7 @@ It holds every named item of `ItemSparse` (hotfixes included) that is not bound 
   If the sources have the item but no source for it, the game values are used and the entry only adds its `src` (`{"src": [...]}` is enough).
   An item missing in the sources needs a complete entry. Quests and npcs from Questie or vmangos win over the entries here.
   As soon as the sources have the item with a source, the build removes the entry (and the quests and npcs only it used) from the file.
+  Some drops of Umbrinoth and Sonya Darkhallow that AllTheThings does not list yet come from [wowsims/forever](https://github.com/wowsims/forever) (MIT).
   The first entries (quest rewards and boss loot of the dungeons, quest givers) were compared by hand against the in-game addon Dungeon Journal by Exehn.
 - `weights/classes.json`: classes, builds and stat weights
 

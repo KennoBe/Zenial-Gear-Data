@@ -476,12 +476,16 @@ def hand_kept(keep, hand):
 
 
 def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places=None, hand=None,
-           extra_items=None, trainers=None, teachers=None, extra_skills=()):
+           extra_items=None, trainers=None, teachers=None, extra_skills=(), raid_loot=None):
     """`extra_items` are further item ids (recipe items) that get sources, too; `trainers` (spell -> npc ids)
     is narrowed to the teachers to show and written to `teachers` (spell -> npc ids); `extra_skills` are skill
-    lines to put into the skills table. The sources of `items` do not depend on these.
+    lines to put into the skills table. The sources of `items` do not depend on these. `raid_loot` is the result of
+    raidloot.load: (item id -> npc ids, npc records); these records win over the ones of the other sources.
     Return (src per item id, npcs, objects, quests, zones, instances, factions, skills, kept hand entries)."""
     g = Gatherer(tables, questie, vm, npc_places)
+    raid_drops, raid_npcs = raid_loot or ({}, {})
+    for nid, rec in raid_npcs.items():
+        g._npc[nid] = rec
     hand = hand or {"items": {}, "quests": {}, "npcs": {}}
     vm_items = vm_items or {}
     overrides = overrides or {}
@@ -524,6 +528,8 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
             cid = _i(cid)
             if cid not in drops[iid] and (cid in questie.npcs or cid in vm.creature_tpl):
                 drops[iid][cid] = None
+        for cid in raid_drops.get(iid, ()):
+            drops[iid].setdefault(cid, None)
     for iid, per in drops.items():
         entries = []
         for cid, p in per.items():
@@ -536,7 +542,7 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
         key = lambda e: (-(e[1] if e[1] is not None else -1), e[0])
         chosen = []
         if len(non_boss) > WORLD_THRESHOLD:
-            chosen = [e for e in sorted(boss, key=key) if (e[1] or 0) >= 1.0]
+            chosen = [e for e in sorted(boss, key=key) if (e[1] or 0) >= 1.0 or e[0] in raid_npcs]
             lo, hi = level_span([e[2] for e in non_boss])
             src[iid].append({"t": "world", "lo": lo, "hi": hi})
         else:
@@ -740,6 +746,7 @@ def gather(tables, items, questie, vm, vm_items=None, overrides=None, npc_places
             r = g.obj(st[1])
             if r:
                 objs[st[1]] = r
+    g.used_instances.update(rec["i"] for nid, rec in raid_npcs.items() if nid in npcs)
     zones = {}
     for z in sorted(g.used_zones):
         row = g.areas[z]
