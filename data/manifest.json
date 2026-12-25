@@ -1,8 +1,8 @@
 {
  "schema": 1,
- "revision": "504ecf4dfa967c86",
- "sha256": "504ecf4dfa967c86c2a63f56e5ac97bc7f5f32099a4b787c025d4de1b256fed0",
- "bytes": 5039137,
+ "revision": "f0196940d04a5f57",
+ "sha256": "f0196940d04a5f57a6be0cacd2e739ce6760b4c97c28365e5355d66fad9cb14e",
+ "bytes": 5039170,
  "game": "1.60.1.71619",
  "counts": {
   "items": 12547,
@@ -16,7 +16,7 @@
   "objects": 102,
   "quests": 1174,
   "sets": 237,
-  "hotfixed": 7979,
+  "hotfixed": 7980,
   "byHand": 469,
   "recipes": 2470,
   "ritems": 1812,
@@ -25,7 +25,7 @@
   "recipesWithQuality": 2034,
   "recipesWithMaterials": 2470,
   "recipesWithYellowGrey": 2470,
-  "withGerman": 12476,
+  "withGerman": 12477,
   "raidLoot": 411,
   "itemsWithProcDps": 203
  },
@@ -40,13 +40,13 @@
    "name": "wago.tools (hotfixes, product wowf)",
    "url": "https://wago.tools/hotfixes",
    "license": "game data, see README",
-   "version": "dedf045f6ac2dba9"
+   "version": "87fc3b196b9a0615"
   },
   {
    "name": "Questie/QuestieDB (data/Forever)",
    "url": "https://github.com/Questie/QuestieDB",
    "license": "GPL-3.0",
-   "version": "3bd0486064a863693426063ba1079a42c31c8cbb"
+   "version": "a067bd27c3916a2a82825f59984766839dcb32c5"
   },
   {
    "name": "vmangos/core (db_latest, db-sqlite)",
